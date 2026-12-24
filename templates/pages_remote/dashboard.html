@@ -960,6 +960,11 @@
                                 clearInterval(pollInterval);
                                 statusText.textContent = '授权超时，请重试';
                                 progressBar.classList.add('d-none');
+                            } else if (data.status === 'consumed') {
+                                // 该 uuid 已经消费过，不再重复保存
+                                clearInterval(pollInterval);
+                                statusText.textContent = '';
+                                progressBar.classList.add('d-none');
                             }
                         })
                         .catch(error => {
@@ -1023,10 +1028,9 @@
                     .then(response => response.json())
                     .then(data => {
                         if (data.success) {
-                            console.log('授权结果已保存到库存');
-                            showToast('授权成功并已保存到库存！', 'success');
+                            console.log('授权结果已保存到库存', data.duplicated ? '(已存在，跳过)' : '');
+                            showToast(data.duplicated ? '该授权已在库存中，无需重复保存' : '授权成功并已保存到库存！', 'success');
                             resetAuthPage();
-                            openAuthPage();
                         } else {
                             console.error('保存授权结果失败:', data.message);
                             showToast('保存授权结果失败: ' + data.message, 'error');

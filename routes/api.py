@@ -1,4 +1,4 @@
-﻿from flask import Blueprint, request, jsonify, session, make_response
+from flask import Blueprint, request, jsonify, session, make_response
 from app_factory import db
 from models import Card, AuthCode, PrivateGame, PublicGame, GameSubmit, Inventory, AuthSession, User
 from datetime import datetime
@@ -763,6 +763,14 @@ def user_inventory():
     
     if request.method == 'POST':
         data = request.get_json()
+        # 去重：同一个对接码 + appid + 返回码 已经存过就不再插
+        _dup = Inventory.query.filter_by(
+            auth_code_id=data.get('auth_code_id', 0),
+            appid=data.get('appid', ''),
+            return_code=data.get('return_code', '')
+        ).first()
+        if _dup:
+            return jsonify({'success': True, 'message': '已存在库存中，已跳过', 'duplicated': True, 'id': _dup.id})
         item = Inventory(
             auth_code_id=data.get('auth_code_id', 0),
             auth_code=data.get('auth_code', ''),

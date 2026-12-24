@@ -238,11 +238,21 @@ def get_code_status():
         return jsonify({'status': 'pending'})
     
     if auth_session.status == 'success':
-        return jsonify({
+        _payload = {
             'status': 'success',
             'code': auth_session.code,
             'data': auth_session.data
-        })
+        }
+        # 只给第一个轮询者返回成功；后续轮询回 consumed，防止前端重复保存库存
+        try:
+            from app_factory import db
+            auth_session.status = 'consumed'
+            db.session.commit()
+        except Exception:
+            pass
+        return jsonify(_payload)
+    if auth_session.status == 'consumed':
+        return jsonify({'status': 'consumed'})
     elif auth_session.status == 'timeout':
         return jsonify({'status': 'timeout'})
     else:

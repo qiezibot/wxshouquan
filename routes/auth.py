@@ -60,6 +60,55 @@ def _send_mail(to_addr, subject, body):
             s.send_message(msg)
 
 
+def _send_mail_over_http(to_addr, subject, body):
+    """SMTP 出站被容器网络挡住时的兜底（Railway 免费/受限网卡常封 465/587）。
+    走 443 HTTPS 的邮件 API，按优先级尝试：
+      1) Resend  (环境变量 RESEND_API_KEY)
+      2) Brevo   (BREVO_API_KEY)
+      3) Mailgun (MAILGUN_API_KEY + MAILGUN_DOMAIN)
+    返回 True 表示已提交成功。
+    """
+    import json as _json
+    import urllib.request as _urlreq
+    import urllib.error as _urlerr
+
+    sender = os.environ.get('MAIL_FROM', '') or 'onboarding@resend.dev'
+
+    def _post(url, headers, payload):
+        req = _urlreq.Request(url, data=_json.dumps(payload).encode('utf-8'),
+                              headers={'Content-Type': 'application/json', **headers}, method='POST')
+        with _urlreq.urlopen(req, timeout=20) as resp:
+            resp.read()
+        return True
+
+    key = _env('RESEND_API_KEY', 'RESEND_KEY')
+    if key:
+        _post('https://api.resend.com/emails',
+              {'Authorization': 'Bearer ' + key},
+              {'from': sender, 'to': [to_addr], 'subject': subject, 'text': body})
+        return True
+
+    key = _env('BREVO_API_KEY', 'SENDINBLUE_API_KEY')
+    if key:
+        _post('https://api.brevo.com/v3/smtp/email',
+              {'api-key': key},
+              {'sender': {'email': sender}, 'to': [{'email': to_addr}],
+               'subject': subject, 'textContent': body})
+        return True
+
+    key = _env('MAILGUN_API_KEY')
+    dom = _env('MAILGUN_DOMAIN')
+    if key and dom:
+        import base64
+        auth = base64.b64encode(('api:' + key).encode()).decode()
+        _post('https://api.mailgun.net/v3/%s/messages' % dom,
+              {'Authorization': 'Basic ' + auth},
+              {'from': sender, 'to': to_addr, 'subject': subject, 'text': body})
+        return True
+
+    raise RuntimeError('没有可用的 HTTPS 发信通道（设 RESEND_API_KEY 或 BREVO_API_KEY 或 MAILGUN_*）')
+
+
 def _gen_code():
     return '%06d' % random.randint(0, 999999)
 
@@ -226,10 +275,13 @@ def smtp_status():
              'MAIL_HOST', 'MAIL_USER', 'MAIL_PASS', 'MAIL_PASSWORD')
     present = [n for n in names if os.environ.get(n) not in (None, '')]
     h, p, u, pw, ssl_, frm = _smtp_settings()
+    https_mail = [n for n in ('RESEND_API_KEY', 'BREVO_API_KEY', 'SENDINBLUE_API_KEY', 'MAILGUN_API_KEY')
+                  if os.environ.get(n)]
     return jsonify({
         'success': True,
         'present': present,
-        'ready': bool(h and u and pw),
+        'https_mail': https_mail,
+        'ready': bool(h and u and pw) or bool(https_mail),
         'host': h, 'port': p, 'ssl': ssl_,
         'user': (u[:3] + '***' + u[u.find('@'):]) if '@' in u else (u and '***' or ''),
         'from': frm,
@@ -265,11 +317,24 @@ def send_code():
         '验证码 10 分钟内有效，请勿泄露给他人。\n'
         '如果这不是您本人操作，请忽略此邮件。\n' % code
     )
+    sent = False
+    last_err = None
     try:
         _send_mail(email, subject, body)
+        sent = True
     except Exception as e:
-        print('[send_code] mail failed:', type(e).__name__, e)
-        return jsonify({'success': False, 'message': '邮件发送失败：%s' % str(e)})
+        last_err = e
+        print('[send_code] smtp failed:', type(e).__name__, e)
+    if not sent:
+        try:
+            _send_mail_over_http(email, subject, body)
+            sent = True
+            print('[send_code] sent via HTTPS mail API')
+        except Exception as e2:
+            print('[send_code] http mail failed:', type(e2).__name__, e2)
+            last_err = '%s / %s' % (last_err, e2)
+    if not sent:
+        return jsonify({'success': False, 'message': '邮件发送失败：%s' % str(last_err)})
 
     _EMAIL_CODES[email] = {
         'code': code,

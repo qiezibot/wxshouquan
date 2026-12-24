@@ -86,10 +86,17 @@ def logout():
 
 @auth_bp.route('/check_email', methods=['POST'])
 def check_email():
-    data = request.get_json()
-    email = data.get('email', '').strip()
+    data = request.get_json() or {}
+    email = (data.get('email') or '').strip()
+    if not email or '@' not in email or '.' not in email.split('@')[-1]:
+        return jsonify({'success': True, 'valid': False, 'registered': False,
+                        'exists': False, 'message': '邮箱格式不正确'})
     exists = User.query.filter_by(email=email).first() is not None
-    return jsonify({'success': True, 'exists': exists})
+    if exists:
+        return jsonify({'success': True, 'valid': True, 'registered': True,
+                        'exists': True, 'message': '该邮箱已注册'})
+    return jsonify({'success': True, 'valid': True, 'registered': False,
+                    'exists': False, 'message': '邮箱可用'})
 
 
 @auth_bp.route('/register', methods=['POST'])
@@ -114,20 +121,21 @@ def register():
 
 @auth_bp.route('/reset_password', methods=['POST'])
 def reset_password():
-    data = request.get_json()
-    email = data.get('email', '').strip()
-    password = data.get('password', '').strip()
-    
+    data = request.get_json() or {}
+    email = (data.get('email') or '').strip()
+    password = (data.get('password') or data.get('new_password') or '').strip()
     if not email or not password:
         return jsonify({'success': False, 'message': '请填写邮箱和新密码'})
-    
+    if len(password) < 6:
+        return jsonify({'success': False, 'message': '密码长度至少6位'})
+
     user = User.query.filter_by(email=email).first()
     if not user:
         return jsonify({'success': False, 'message': '邮箱未注册'})
-    
+
     user.set_password(password)
     db.session.commit()
-    
+
     return jsonify({'success': True, 'message': '密码重置成功'})
 
 

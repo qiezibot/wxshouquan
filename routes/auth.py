@@ -4,8 +4,67 @@ from models import User, Card
 from datetime import datetime, timedelta
 import config
 import hashlib
+import os
+import random
+import smtplib
+from email.message import EmailMessage
 
 auth_bp = Blueprint('auth', __name__)
+
+# ---- 邮箱验证码（内存存储：邮箱 -> {code, expires, sent_at}）----
+_EMAIL_CODES = {}
+CODE_TTL_SECONDS = 600
+CODE_RESEND_SECONDS = 60
+
+
+def _smtp_settings():
+    host = os.environ.get('SMTP_HOST', '')
+    port = int(os.environ.get('SMTP_PORT', '465') or '465')
+    user = os.environ.get('SMTP_USER', '')
+    pwd = os.environ.get('SMTP_PASS', '')
+    use_ssl = (os.environ.get('SMTP_SSL', '1') or '1') not in ('0', 'false', 'False')
+    sender = os.environ.get('MAIL_FROM', user)
+    return host, port, user, pwd, use_ssl, sender
+
+
+def _send_mail(to_addr, subject, body):
+    host, port, user, pwd, use_ssl, sender = _smtp_settings()
+    if not host or not user or not pwd:
+        raise RuntimeError('SMTP 未配置（需要设置 SMTP_HOST/SMTP_USER/SMTP_PASS 环境变量）')
+    msg = EmailMessage()
+    msg['Subject'] = subject
+    msg['From'] = sender or user
+    msg['To'] = to_addr
+    msg.set_content(body)
+
+    if use_ssl:
+        with smtplib.SMTP_SSL(host, port, timeout=20) as s:
+            s.login(user, pwd)
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=20) as s:
+            try:
+                s.starttls()
+            except Exception:
+                pass
+            s.login(user, pwd)
+            s.send_message(msg)
+
+
+def _gen_code():
+    return '%06d' % random.randint(0, 999999)
+
+
+def _check_code(email, code):
+    rec = _EMAIL_CODES.get(email)
+    if not rec:
+        return '请先获取验证码'
+    if datetime.now() > rec['expires']:
+        _EMAIL_CODES.pop(email, None)
+        return '验证码已过期，请重新获取'
+    if str(code).strip() != str(rec['code']):
+        return '验证码错误'
+    return None
 
 
 @auth_bp.route('/login', methods=['POST'])
@@ -104,6 +163,7 @@ def register():
     data = request.get_json()
     email = data.get('email', '').strip()
     password = data.get('password', '').strip()
+    code = data.get('code', '').strip()
     
     if not email or not password:
         return jsonify({'success': False, 'message': '请填写邮箱和密码'})
@@ -111,10 +171,15 @@ def register():
     if User.query.filter_by(email=email).first():
         return jsonify({'success': False, 'message': '邮箱已被注册'})
     
+    err = _check_code(email, code)
+    if err:
+        return jsonify({'success': False, 'message': err})
+    
     user = User(email=email)
     user.set_password(password)
     db.session.add(user)
     db.session.commit()
+    _EMAIL_CODES.pop(email, None)
     
     return jsonify({'success': True, 'message': '注册成功'})
 
@@ -124,6 +189,7 @@ def reset_password():
     data = request.get_json() or {}
     email = (data.get('email') or '').strip()
     password = (data.get('password') or data.get('new_password') or '').strip()
+    code = (data.get('code') or '').strip()
     if not email or not password:
         return jsonify({'success': False, 'message': '请填写邮箱和新密码'})
     if len(password) < 6:
@@ -133,15 +199,56 @@ def reset_password():
     if not user:
         return jsonify({'success': False, 'message': '邮箱未注册'})
 
+    err = _check_code(email, code)
+    if err:
+        return jsonify({'success': False, 'message': err})
+
     user.set_password(password)
     db.session.commit()
+    _EMAIL_CODES.pop(email, None)
 
     return jsonify({'success': True, 'message': '密码重置成功'})
 
 
 @auth_bp.route('/send_code', methods=['POST'])
 def send_code():
-    # Simplified: just return success (would need email service in production)
+    data = request.get_json() or {}
+    email = (data.get('email') or '').strip()
+    purpose = (data.get('purpose') or 'register').strip()
+
+    if not email or '@' not in email or '.' not in email.split('@')[-1]:
+        return jsonify({'success': False, 'message': '邮箱格式不正确'})
+
+    exists = User.query.filter_by(email=email).first() is not None
+    if purpose == 'register' and exists:
+        return jsonify({'success': False, 'message': '该邮箱已注册，请直接登录'})
+    if purpose == 'reset' and not exists:
+        return jsonify({'success': False, 'message': '该邮箱未注册'})
+
+    # 60 秒内不重复发
+    rec = _EMAIL_CODES.get(email)
+    if rec and (datetime.now() - rec['sent_at']).total_seconds() < CODE_RESEND_SECONDS:
+        left = CODE_RESEND_SECONDS - int((datetime.now() - rec['sent_at']).total_seconds())
+        return jsonify({'success': False, 'message': '请 %d 秒后再试' % max(left, 1)})
+
+    code = _gen_code()
+    subject = '【微信授权平台】邮箱验证码'
+    body = (
+        '您的验证码是：%s\n\n'
+        '验证码 10 分钟内有效，请勿泄露给他人。\n'
+        '如果这不是您本人操作，请忽略此邮件。\n' % code
+    )
+    try:
+        _send_mail(email, subject, body)
+    except Exception as e:
+        print('[send_code] mail failed:', type(e).__name__, e)
+        return jsonify({'success': False, 'message': '邮件发送失败：%s' % str(e)})
+
+    _EMAIL_CODES[email] = {
+        'code': code,
+        'expires': datetime.now() + timedelta(seconds=CODE_TTL_SECONDS),
+        'sent_at': datetime.now(),
+    }
     return jsonify({'success': True, 'message': '验证码已发送'})
 
 

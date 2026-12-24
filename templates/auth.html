@@ -574,7 +574,7 @@
                         <i class="fas fa-key input-icon"></i>
                         <input type="text" id="reset-code" placeholder="请输入验证码">
                     </div>
-                    <button onclick="sendCode('reset')">获取验证码</button>
+                    <button onclick="sendCode('reset', this)">获取验证码</button>
                 </div>
             </div>
             <button class="btn-primary" onclick="resetPassword()">重置密码</button>
@@ -609,7 +609,7 @@
                         <i class="fas fa-key input-icon"></i>
                         <input type="text" id="register-code" placeholder="请输入验证码">
                     </div>
-                    <button onclick="sendCode('register')">获取验证码</button>
+                    <button onclick="sendCode('register', this)">获取验证码</button>
                 </div>
             </div>
             <button class="btn-primary" onclick="register()">注 册</button>
@@ -939,10 +939,17 @@
             }
         }
 
-        async function sendCode(purpose) {
+        async function sendCode(purpose, btn) {
             const emailField = purpose === 'register' ? 'register-email' : 'reset-email';
             const email = document.getElementById(emailField).value.trim();
-            const button = event.target;
+            const button = (btn && btn.tagName === 'BUTTON')
+                ? btn
+                : document.querySelector(`#${purpose}-form .code-input button`);
+
+            if (!button) {
+                showToast('按钮未找到，请刷新页面重试', 'error');
+                return;
+            }
 
             if (!email) {
                 showToast('请输入邮箱地址', 'error');

@@ -287,12 +287,12 @@
                     <i class="bi bi-bag"></i> <span class="nav-text">用户库存</span>
                 </a>
             </li>
-            <li class="nav-item">
+            <li class="nav-item" id="nav-users-item">
                 <a class="nav-link" href="#" data-page="users">
                     <i class="bi bi-people"></i> <span class="nav-text">用户管理</span>
                 </a>
             </li>
-            <li class="nav-item">
+            <li class="nav-item" id="nav-cards-item">
                 <a class="nav-link" href="#" data-page="cards">
                     <i class="bi bi-key"></i> <span class="nav-text">卡密管理</span>
                 </a>
@@ -535,6 +535,13 @@
                             const el = document.getElementById('user-email');
                             if (el) el.textContent = em;
                         }
+                        // 普通用户隐藏「用户管理」「卡密管理」入口（仅 is_admin 可见）
+                        const isAdmin = !!(d && d.data && d.data.is_admin);
+                        ['nav-users-item', 'nav-cards-item'].forEach(function (id) {
+                            const li = document.getElementById(id);
+                            if (!li) return;
+                            if (isAdmin) { li.style.display = ''; } else { li.style.display = 'none'; }
+                        });
                     })
                     .catch(() => {});
             })();
@@ -878,6 +885,13 @@
                             const el = document.getElementById('user-email');
                             if (el) el.textContent = em;
                         }
+                        // 普通用户隐藏「用户管理」「卡密管理」入口（仅 is_admin 可见）
+                        const isAdmin = !!(d && d.data && d.data.is_admin);
+                        ['nav-users-item', 'nav-cards-item'].forEach(function (id) {
+                            const li = document.getElementById(id);
+                            if (!li) return;
+                            if (isAdmin) { li.style.display = ''; } else { li.style.display = 'none'; }
+                        });
                     })
                     .catch(() => {});
             })();

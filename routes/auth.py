@@ -221,17 +221,23 @@ def register():
     data = request.get_json()
     email = data.get('email', '').strip()
     password = data.get('password', '').strip()
-    code = data.get('code', '').strip()
+    code = (data.get('code') or '').strip()
     
     if not email or not password:
         return jsonify({'success': False, 'message': '请填写邮箱和密码'})
+    if len(password) < 6:
+        return jsonify({'success': False, 'message': '密码长度至少6位'})
+    if '@' not in email or '.' not in email.split('@')[-1]:
+        return jsonify({'success': False, 'message': '邮箱格式不正确'})
     
     if User.query.filter_by(email=email).first():
         return jsonify({'success': False, 'message': '邮箱已被注册'})
     
-    err = _check_code(email, code)
-    if err:
-        return jsonify({'success': False, 'message': err})
+    # 邮箱验证码已停用（发信通道不可用）: 注册不再校验验证码
+    # 如果哪天配置了 HTTPS 发信通道，把下面三行取消注释即可恢复校验
+    # err = _check_code(email, code)
+    # if err:
+    #     return jsonify({'success': False, 'message': err})
     
     user = User(email=email)
     user.set_password(password)
@@ -244,6 +250,10 @@ def register():
 
 @auth_bp.route('/reset_password', methods=['POST'])
 def reset_password():
+    """密码重置。
+    ⚠️ 邮箱验证码已停用（发信通道不可用）→ 这里**只允许已登录用户改自己的密码**，
+    以及管理员改别人的密码。未登录的人不能凭邮箱改密码（否则又是「知道邮箱就能改密码」漏洞）。
+    """
     data = request.get_json() or {}
     email = (data.get('email') or '').strip()
     password = (data.get('password') or data.get('new_password') or '').strip()
@@ -257,9 +267,20 @@ def reset_password():
     if not user:
         return jsonify({'success': False, 'message': '邮箱未注册'})
 
-    err = _check_code(email, code)
-    if err:
-        return jsonify({'success': False, 'message': err})
+    # 权限判断：自己登录后改自己 / 管理员改任意人
+    cur_uid = session.get('user_id')
+    cur = User.query.get(cur_uid) if cur_uid else None
+    is_self = cur is not None and cur.id == user.id
+    is_admin = cur is not None and bool(getattr(cur, 'is_admin', False))
+    if not (is_self or is_admin):
+        if code:
+            # 老流程兜底：真的带了验证码并且对得上，才放行
+            err = _check_code(email, code)
+            if err:
+                return jsonify({'success': False, 'message': err})
+        else:
+            return jsonify({'success': False,
+                            'message': '请先登录后再修改密码（邮箱验证码已停用）'})
 
     user.set_password(password)
     db.session.commit()
@@ -282,6 +303,7 @@ def smtp_status():
         'present': present,
         'https_mail': https_mail,
         'ready': bool(h and u and pw) or bool(https_mail),
+        'email_code_enabled': False,   # 邮箱验证码已停用（Railway 封 SMTP 出站）
         'host': h, 'port': p, 'ssl': ssl_,
         'user': (u[:3] + '***' + u[u.find('@'):]) if '@' in u else (u and '***' or ''),
         'from': frm,

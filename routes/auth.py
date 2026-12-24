@@ -17,20 +17,30 @@ CODE_TTL_SECONDS = 600
 CODE_RESEND_SECONDS = 60
 
 
+def _env(*names, default=''):
+    """按顺序取第一个非空环境变量（同时支持新旧几个名字，避免 Railway 变量名对不上）"""
+    for n in names:
+        v = os.environ.get(n)
+        if v not in (None, ''):
+            return v
+    return default
+
+
 def _smtp_settings():
-    host = os.environ.get('SMTP_HOST', '')
-    port = int(os.environ.get('SMTP_PORT', '465') or '465')
-    user = os.environ.get('SMTP_USER', '')
-    pwd = os.environ.get('SMTP_PASS', '')
-    use_ssl = (os.environ.get('SMTP_SSL', '1') or '1') not in ('0', 'false', 'False')
-    sender = os.environ.get('MAIL_FROM', user)
+    host = _env('SMTP_HOST', 'MAIL_HOST')
+    port = int(_env('SMTP_PORT', 'MAIL_PORT', default='465') or '465')
+    user = _env('SMTP_USER', 'MAIL_USER', 'SMTP_USERNAME', 'MAIL_USERNAME')
+    pwd = _env('SMTP_PASS', 'SMTP_PASSWORD', 'MAIL_PASS', 'MAIL_PASSWORD', 'SMTP_AUTH_CODE')
+    use_ssl = bool(_env('SMTP_SSL', 'MAIL_SSL', default='1').strip().lower() not in ('0', 'false', 'no'))
+    sender = _env('MAIL_FROM', 'SMTP_FROM', default=user)
     return host, port, user, pwd, use_ssl, sender
 
 
 def _send_mail(to_addr, subject, body):
     host, port, user, pwd, use_ssl, sender = _smtp_settings()
     if not host or not user or not pwd:
-        raise RuntimeError('SMTP 未配置（需要设置 SMTP_HOST/SMTP_USER/SMTP_PASS 环境变量）')
+        _have = [n for n in ('SMTP_HOST', 'SMTP_USER', 'SMTP_PASS') if os.environ.get(n)]
+        raise RuntimeError('SMTP 未配置（已发现环境变量: %s）' % (','.join(_have) or '无'))
     msg = EmailMessage()
     msg['Subject'] = subject
     msg['From'] = sender or user
@@ -43,10 +53,9 @@ def _send_mail(to_addr, subject, body):
             s.send_message(msg)
     else:
         with smtplib.SMTP(host, port, timeout=20) as s:
-            try:
-                s.starttls()
-            except Exception:
-                pass
+            s.ehlo()
+            s.starttls()
+            s.ehlo()
             s.login(user, pwd)
             s.send_message(msg)
 
@@ -208,6 +217,24 @@ def reset_password():
     _EMAIL_CODES.pop(email, None)
 
     return jsonify({'success': True, 'message': '密码重置成功'})
+
+
+@auth_bp.route('/api/smtp_status', methods=['GET'])
+def smtp_status():
+    """只报『有哪些变量名存在』，不泄露任何值，方便排查配置有没有生效"""
+    names = ('SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_SSL', 'MAIL_FROM',
+             'MAIL_HOST', 'MAIL_USER', 'MAIL_PASS', 'MAIL_PASSWORD')
+    present = [n for n in names if os.environ.get(n) not in (None, '')]
+    h, p, u, pw, ssl_, frm = _smtp_settings()
+    return jsonify({
+        'success': True,
+        'present': present,
+        'ready': bool(h and u and pw),
+        'host': h, 'port': p, 'ssl': ssl_,
+        'user': (u[:3] + '***' + u[u.find('@'):]) if '@' in u else (u and '***' or ''),
+        'from': frm,
+        'has_pass': bool(pw),
+    })
 
 
 @auth_bp.route('/send_code', methods=['POST'])

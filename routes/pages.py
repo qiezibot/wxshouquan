@@ -70,14 +70,46 @@ def _wx_qr_poll_worker(wx_uuid, _flask_app=None):
     sess.headers.update({"User-Agent": WECHAT_MOBILE_UA})
     deadline = _time.time() + 300  # 5 分钟超时
 
+    _last_errcode = None
     while _time.time() < deadline:
         try:
-            lp = ("https://open.weixin.qq.com/connect/l/qrconnect?uuid=%s&_=%d"
+            # 正确的扫码轮诡接口（padauth.js 给的）：
+            #   https://long.open.weixin.qq.com/connect/l/qrconnect?uuid=<uuid>&f=url
+            #   返回: window.wx_errcode=408;window.wx_redirecturl='...';window.wx_nickname=''
+            #   405 = 已扫码确认，wx_redirecturl 里带 code
+            lp = ("https://long.open.weixin.qq.com/connect/l/qrconnect?uuid=%s&f=url&_=%d"
                   % (wx_uuid, int(_time.time() * 1000)))
             r = sess.get(lp, timeout=45)
             txt = r.text
             m = _re.search(r"wx_errcode\s*=\s*(\d+)", txt)
             errcode = int(m.group(1)) if m else 0
+            _nm = _re.search(r"wx_nickname\s*=\s*'([^']*)'", txt)
+            wx_nickname = _nm.group(1) if _nm else ''
+
+            # \u6bcf\u6b21\u72b6\u6001\u53d8\u5316\u90fd\u5b58\u4e0b\u539f\u6587（\u4ec5\u4f9b\u6392\u67e5，\u4e0d\u8986\u76d6 success）
+            if errcode != _last_errcode:
+                _last_errcode = errcode
+                try:
+                    with app.app_context():
+                        row = AuthSession.query.filter_by(uuid=wx_uuid).first()
+                        if row and not row.code:
+                            row.data = ("EC%d|%s" % (errcode, txt[:400]))
+                            db.session.commit()
+                except Exception:
+                    try:
+                        db.session.rollback()
+                    except Exception:
+                        pass
+            if errcode == 666:
+                # \u5df2\u626b\u7801/\u5df2\u6d88\u8017\u7684\u4e8c\u7ef4\u7801
+                _update(status="timeout")
+                return
+            if errcode == 405:
+                # 已扫码确认：从 wx_redirecturl 里拿 code
+                _rm = _re.search(r"wx_redirecturl\s*=\s*'([^']*)'", txt)
+                redirect_url = _rm.group(1) if _rm else ''
+                _update(status="success", code=redirect_url, data=(wx_nickname + "|" + redirect_url))
+                return
             if errcode == 404:
                 cm = _re.search(r"wx_code\s*=\s*['\"]([^'\"]*)['\"]", txt)
                 wx_code = cm.group(1) if cm else ""

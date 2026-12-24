@@ -303,7 +303,7 @@
     <div id="header">
         <h4 id="page-title">首页</h4>
         <div class="user-info">
-            <span class="user-email">l202200@email.cn</span>
+            <span class="user-email" id="user-email">-</span>
             <span class="card-key" id="card-key" style="display: none;">卡密: 加载中...</span>
             <span class="expiry-time" id="expiry-time">加载中...</span>
         </div>
@@ -513,6 +513,23 @@
                 
                 // 重新加载卡密状态
                 loadCardStatus();
+
+            // 线上用户邮箱: 从 /api/current_user 拉真实邮箱回填顶部
+            (function fillRealUserEmail(){
+                fetch('/api/current_user', {credentials: 'include'})
+                    .then(r => r.json())
+                    .then(d => {
+                        const em = d && d.data && d.data.email;
+                        if (em) {
+                            window.__CUR_USER_EMAIL__ = em;
+                            const el = document.getElementById('user-email');
+                            if (el) el.textContent = em;
+                        }
+                    })
+                    .catch(() => {});
+            })();
+
+
                 
                 // 重置授权页面状态
                 resetAuthPage();
@@ -838,6 +855,20 @@
             loadCardStatus();
             loadAuthCodes();
             loadPrivateGames();
+            // 从 /api/current_user 拉真实邮箱回填顶部
+            (function fillRealUserEmail(){
+                fetch('/api/current_user', {credentials: 'include'})
+                    .then(r => r.json())
+                    .then(d => {
+                        const em = d && d.data && d.data.email;
+                        if (em) {
+                            window.__CUR_USER_EMAIL__ = em;
+                            const el = document.getElementById('user-email');
+                            if (el) el.textContent = em;
+                        }
+                    })
+                    .catch(() => {});
+            })();
     
             // 可选：添加手动刷新按钮事件
             const manualRefreshBtn = document.getElementById('manualRefreshBtn');
@@ -969,7 +1000,7 @@
                 const inventoryData = {
                     auth_code_id: authCodeSpinner.value,
                     auth_code: selectedAuthCode.dataset.authCode,
-                    user_email: "l202200@email.cn",
+                    user_email: (window.__CUR_USER_EMAIL__ || ""),
                     game_icon: selectedGame.dataset.iconUrl,
                     game_name: selectedGame.textContent,
                     appid: selectedGame.dataset.appid,

@@ -35,7 +35,7 @@ a { color: #a29bfe !important; }
 </div>
 <div id="genCardDiv" style="display:none;margin-bottom:8px">
     <input id="cardCount" type="number" value="5" min="1" max="200" style="width:60px;padding:6px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:#0f3460;color:#e0e0e0"> 张
-    <input id="cardDays" type="number" value="30" min="1" max="365" style="width:60px;padding:6px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:#0f3460;color:#e0e0e0"> 天
+    <input id="cardDays" type="number" value="30" min="0" max="365" title="填 0 = 永久卡（不激活不过期）" style="width:60px;padding:6px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:#0f3460;color:#e0e0e0"> 天
     <button class="btn-sm" style="background:#00b894;padding:4px 10px" onclick="genCard()">确认生成</button>
 </div>
 <div class="card" id="listDiv">加载中...</div>
@@ -61,7 +61,7 @@ function showGenCard(){
 }
 function genCard(){
     var cnt=parseInt(document.getElementById('cardCount').value)||1;
-    var days=parseInt(document.getElementById('cardDays').value)||30;
+    var days=parseInt(document.getElementById('cardDays').value); if(isNaN(days)) days=30;  // 0 = 永久卡
     fetch('/api/cards/batch_generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({count:cnt,expire_days:days})}).then(function(r){return r.json()}).then(function(j){
         if(j.success){alert('已生成 '+j.cards.length+' 张卡密\n'+j.cards.join('\n'));loadCards()}else alert(j.message)
     })

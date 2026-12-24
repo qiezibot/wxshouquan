@@ -165,7 +165,9 @@ def login():
             card.is_active = True
             card.user_id = user.id
             card.activated_at = datetime.now()
-            card.expires_at = datetime.now() + timedelta(days=config.CARD_EXPIRY_DAYS)
+            # 永久卡（生成时 expires_at 为 NULL）→ 激活时也不设到期时间
+            if card.expires_at is not None:
+                card.expires_at = datetime.now() + timedelta(days=config.CARD_EXPIRY_DAYS)
             db.session.commit()
         
         if card.expires_at and card.expires_at < datetime.now():

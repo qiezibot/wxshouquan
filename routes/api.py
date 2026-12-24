@@ -55,7 +55,10 @@ def card_status():
     if card.expires_at and card.expires_at < datetime.now():
         return jsonify({'success': False, 'result': '\u5361\u5bc6\u5df2\u5230\u671f'})
     
-    result = f"\u5361\u5bc6\uff1a{card.card_key} \u9a8c\u8bc1\u6210\u529f\uff0c\u5361\u5bc6\u5df2\u6fc0\u6d3b\u3002\u5230\u671f\u65f6\u95f4\uff1a{card.expires_at.strftime('%Y-%m-%d %H:%M:%S.%f')}"
+    if card.expires_at:
+        result = f"卡密：{card.card_key} 验证成功。到期时间：{card.expires_at.strftime('%Y-%m-%d %H:%M:%S.%f')}"
+    else:
+        result = f"卡密：{card.card_key} 验证成功。永久有效（不激活不过期）"
     return jsonify({'success': True, 'result': result})
 
 
@@ -68,7 +71,8 @@ def verify_card_validity():
     if not card:
         return jsonify({'success': False, 'message': '\u5361\u5bc6\u4e0d\u5b58\u5728'})
     
-    valid = card.expires_at and card.expires_at > datetime.now()
+    # expires_at 为 NULL → 永久有效（不激活不过期）
+    valid = (card.expires_at is None) or (card.expires_at > datetime.now())
     return jsonify({'success': True, 'valid': valid})
 
 
@@ -905,7 +909,8 @@ def batch_generate_cards():
                 user_id=target_user.id if target_user else None,
                 machine_code='',
                 is_active=False,
-                expires_at=datetime.now() + timedelta(days=expire_days)
+                # expire_days <= 0 → 永久卡（不激活不过期）
+                expires_at=(datetime.now() + timedelta(days=expire_days)) if expire_days > 0 else None
             )
             db.session.add(card)
             generated.append(card_key)
@@ -1030,7 +1035,8 @@ def create_user():
             user_id=user.id,
             machine_code='',
             is_active=False,
-            expires_at=datetime.now() + timedelta(days=int(expire_days))
+            # expire_days <= 0 → 永久卡（不激活不过期）
+            expires_at=(datetime.now() + timedelta(days=int(expire_days))) if int(expire_days) > 0 else None
         )
         db.session.add(card)
         db.session.commit()

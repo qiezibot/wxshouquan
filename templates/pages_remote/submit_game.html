@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>提交游戏 - 微信授权平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        /* 样式保持不变 */
+        .game-table {
+            font-size: 14px;
+        }
+
+        .game-table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+        }
+
+        .pagination-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+        }
+
+        .search-box {
+            max-width: 300px;
+        }
+
+        .table-hover tbody tr:hover {
+            background-color: rgba(13, 110, 253, 0.05);
+        }
+
+        .action-buttons {
+            white-space: nowrap;
+        }
+
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        .toast {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border: none;
+            min-width: 300px;
+        }
+
+        .toast-success {
+            border-left: 4px solid #28a745;
+        }
+
+        .toast-error {
+            border-left: 4px solid #dc3545;
+        }
+
+        .long-text {
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .stats-container {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            min-width: 150px;
+            text-align: center;
+        }
+
+        .stat-card.total {
+            border-left: 4px solid #007bff;
+        }
+
+        .stat-card.pending {
+            border-left: 4px solid #dc3545;
+        }
+
+        .stat-card.processed {
+            border-left: 4px solid #28a745;
+        }
+
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .stat-number.total {
+            color: #007bff;
+        }
+
+        .stat-number.pending {
+            color: #dc3545;
+        }
+
+        .stat-number.processed {
+            color: #28a745;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: #6c757d;
+        }
+
+        .bulk-actions {
+            margin-bottom: 15px;
+            display: none;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .checkbox-cell {
+            width: 40px;
+            text-align: center;
+        }
+
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-pending {
+            background-color: #ffcccc;
+            color: #dc3545;
+        }
+
+        .status-processed {
+            background-color: #d4edda;
+            color: #28a745;
+        }
+
+        .admin-actions {
+            display: none;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+
+        /* 修复表格列对齐问题 */
+        .table-fixed-layout {
+            table-layout: fixed;
+        }
+
+        .table-fixed-layout th:nth-child(1),
+        .table-fixed-layout td:nth-child(1) {
+            width: 40px;
+        }
+
+        .table-fixed-layout th:nth-child(2),
+        .table-fixed-layout td:nth-child(2) {
+            width: 50px;
+        }
+
+        .table-fixed-layout th:nth-child(3),
+        .table-fixed-layout td:nth-child(3) {
+            width: 150px;
+        }
+
+        .table-fixed-layout th:nth-child(4),
+        .table-fixed-layout td:nth-child(4) {
+            width: 120px;
+        }
+
+        .table-fixed-layout th:nth-child(5),
+        .table-fixed-layout td:nth-child(5) {
+            width: 200px;
+        }
+
+        .table-fixed-layout th:nth-child(6),
+        .table-fixed-layout td:nth-child(6) {
+            width: 150px;
+        }
+
+        .table-fixed-layout th:nth-child(7),
+        .table-fixed-layout td:nth-child(7) {
+            width: 100px;
+        }
+
+        .table-fixed-layout th:nth-child(8),
+        .table-fixed-layout td:nth-child(8) {
+            width: 150px;
+        }
+
+        .table-fixed-layout th:nth-child(9),
+        .table-fixed-layout td:nth-child(9) {
+            width: 120px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="toast-container" id="toastContainer"></div>
+    <div class="container-fluid py-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="col-md-6">
+                <h2><i class="bi bi-key me-2"></i>用户提交游戏</h2>
+                <p>如果公有游戏列表没有你的游戏，而你不会新增游戏，可以在这里提交你的游戏，然后看看能不能加到里面去</p>
+            </div>
+            <div class="d-flex">
+                <div class="input-group search-box me-2">
+                    <input type="text" id="searchInput" class="form-control" placeholder="搜索游戏名称...">
+                    <button class="btn btn-outline-secondary" type="button" id="searchButton">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+                <button class="btn btn-primary" id="addGameBtn">
+                    <i class="bi bi-plus-circle me-1"></i>新增游戏
+                </button>
+            </div>
+        </div>
+
+        <!-- 统计信息 -->
+        <div class="stats-container" id="statsContainer">
+            <div class="stat-card total">
+                <div class="stat-number total" id="totalCount">0</div>
+                <div class="stat-label">总提交数</div>
+            </div>
+            <div class="stat-card pending">
+                <div class="stat-number pending" id="pendingCount">0</div>
+                <div class="stat-label">未处理</div>
+            </div>
+            <div class="stat-card processed">
+                <div class="stat-number processed" id="processedCount">0</div>
+                <div class="stat-label">已处理</div>
+            </div>
+        </div>
+
+        <!-- 管理员操作区域 -->
+        <div class="admin-actions" id="adminActions">
+            <button class="btn btn-success" id="markProcessedBtn">
+                <i class="bi bi-check-circle me-1"></i>标记为已处理
+            </button>
+            <button class="btn btn-warning" id="markPendingBtn">
+                <i class="bi bi-x-circle me-1"></i>标记为未处理
+            </button>
+        </div>
+
+        <!-- 批量操作区域（仅管理员可见） -->
+        <div class="bulk-actions" id="bulkActions">
+            <button class="btn btn-danger" id="bulkDeleteBtn">
+                <i class="bi bi-trash me-1"></i>批量删除选中项
+            </button>
+            <span class="text-muted" id="selectedCount">已选择 0 项</span>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover game-table table-fixed-layout mb-0">
+                        <thead>
+                            <tr>
+                                <th width="40" class="checkbox-cell" id="selectAllTh">
+                                    <input type="checkbox" id="selectAll" class="form-check-input">
+                                </th>
+                                <th width="50">序号</th>
+                                <th>用户邮箱</th>
+                                <th>游戏名称</th>
+                                <th>游戏下载地址</th>
+                                <th>说明</th>
+                                <th width="100">状态</th>
+                                <th width="150">提交时间</th>
+                                <th width="120">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gameList">
+                            <!-- 游戏数据将通过JavaScript动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 加载指示器 -->
+                <div id="loadingIndicator" class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="mt-2 text-muted">正在加载游戏数据...</p>
+                </div>
+
+                <!-- 无数据提示 -->
+                <div id="noData" class="text-center py-5 d-none">
+                    <i class="bi bi-inbox display-4 text-muted"></i>
+                    <p class="mt-2 text-muted">暂无游戏数据</p>
+                </div>
+            </div>
+
+            <!-- 分页控件 -->
+            <div class="card-footer">
+                <div class="pagination-container">
+                    <div class="text-muted" id="pageInfo">
+                        显示 0-0 条，共 0 条
+                    </div>
+                    <nav>
+                        <ul class="pagination mb-0" id="pagination">
+                            <li class="page-item disabled">
+                                <a class="page-link" href="#" id="prevPage">上一页</a>
+                            </li>
+                            <li class="page-item active">
+                                <a class="page-link" href="#">1</a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="#" id="nextPage">下一页</a>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加/编辑游戏模态框 -->
+    <div class="modal fade" id="gameModal" tabindex="-1" aria-labelledby="gameModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="gameModalLabel">用户提交游戏</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="gameForm">
+                        <input type="hidden" id="gameId">
+                        <div class="mb-3">
+                            <label for="gameName" class="form-label">游戏名称</label>
+                            <input type="text" class="form-control" id="gameName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="downloadUrl" class="form-label">游戏下载地址</label>
+                            <input type="url" class="form-control" id="downloadUrl" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="description" class="form-label">说明</label>
+                            <textarea class="form-control" id="description" rows="3"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="confirmGameBtn">提交</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认模态框 -->
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteModalLabel">确认删除</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    确定要删除这个游戏吗？此操作不可恢复。
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-danger" id="confirmDeleteBtn">删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 批量删除确认模态框 -->
+    <div class="modal fade" id="bulkDeleteModal" tabindex="-1" aria-labelledby="bulkDeleteModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="bulkDeleteModalLabel">确认批量删除</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    确定要删除选中的 <span id="deleteCount" class="fw-bold">0</span> 个游戏吗？此操作不可恢复。
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-danger" id="confirmBulkDeleteBtn">确认删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            let currentPage = 1;
+            const perPage = 10;
+            let totalPages = 1;
+            let currentSearch = '';
+            let gameModal = new bootstrap.Modal(document.getElementById('gameModal'));
+            let deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+            let bulkDeleteModal = new bootstrap.Modal(document.getElementById('bulkDeleteModal'));
+            let gameToDelete = null;
+            let currentUserEmail = '';
+            let isAdmin = false;
+            let selectedGames = new Set(); // 存储选中的游戏ID
+
+            // 提取域名函数
+            function extractDomain(url) {
+                try {
+                    const urlObj = new URL(url);
+                    return urlObj.hostname;
+                } catch (e) {
+                    // 如果URL解析失败，返回原始URL的前30个字符
+                    return url.length > 30 ? url.substring(0, 30) + '...' : url;
+                }
+            }
+
+            // 获取当前用户信息
+            function getCurrentUser() {
+                fetch('/api/current_user')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            currentUserEmail = data.email;
+                            isAdmin = currentUserEmail === '692435632@qq.com';
+                            loadGames();
+                            loadStatistics();
+
+                            // 根据管理员状态显示/隐藏复选框列和批量操作按钮
+                            document.getElementById('selectAllTh').style.display = isAdmin ? '' : 'none';
+                            document.getElementById('bulkActions').style.display = isAdmin ? 'flex' : 'none';
+                            document.getElementById('adminActions').style.display = isAdmin ? 'flex' : 'none';
+
+                            // 确保所有行的列数一致
+                            const checkboxCells = document.querySelectorAll('.checkbox-cell');
+                            checkboxCells.forEach(cell => {
+                                cell.style.display = isAdmin ? '' : 'none';
+                            });
+                        }
+                    })
+                    .catch(error => {
+                        console.error('获取用户信息失败:', error);
+                    });
+            }
+
+            // 加载统计信息
+            function loadStatistics() {
+                fetch('/api/submitted_games/statistics')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            document.getElementById('totalCount').textContent = data.data.total_submitted;
+                            document.getElementById('pendingCount').textContent = data.data.pending_count || 0;
+                            document.getElementById('processedCount').textContent = data.data.processed_count || 0;
+                        }
+                    })
+                    .catch(error => {
+                        console.error('获取统计信息失败:', error);
+                    });
+            }
+
+            // 加载游戏数据 - 修复这里的数据结构问题
+            function loadGames(page = 1, search = '') {
+                document.getElementById('loadingIndicator').classList.remove('d-none');
+                document.getElementById('noData').classList.add('d-none');
+                document.getElementById('gameList').innerHTML = '';
+
+                fetch(`/api/submitted_games?page=${page}&per_page=${perPage}&search=${encodeURIComponent(search)}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        document.getElementById('loadingIndicator').classList.add('d-none');
+
+                        // 修复：直接使用 data.data 而不是 data.data.games
+                        if (data.success && data.data && data.data.length > 0) {
+                            renderGames(data.data);
+                            updatePagination(data.pagination);
+                            totalPages = data.pagination.pages;
+                            currentPage = data.pagination.page;
+                        } else {
+                            document.getElementById('noData').classList.remove('d-none');
+                            updatePagination({ page: 1, pages: 1, total: 0, per_page: perPage });
+                        }
+                    })
+                    .catch(error => {
+                        console.error('加载游戏数据失败:', error);
+                        document.getElementById('loadingIndicator').classList.add('d-none');
+                        document.getElementById('noData').classList.remove('d-none');
+                        showToast('加载数据失败，请重试', 'error');
+                    });
+            }
+
+            // 渲染游戏列表
+            function renderGames(games) {
+                const gameList = document.getElementById('gameList');
+                gameList.innerHTML = '';
+
+                games.forEach((game, index) => {
+                    const row = document.createElement('tr');
+                    const startIndex = (currentPage - 1) * perPage + index + 1;
+
+                    // 管理员模式下显示复选框
+                    const checkboxCell = isAdmin ? `
+                    <td class="checkbox-cell">
+                        <input type="checkbox" class="form-check-input game-checkbox" data-id="${game.id}">
+                    </td>
+                ` : '<td class="checkbox-cell" style="display: none;"></td>';
+
+                    row.innerHTML = `
+                    ${checkboxCell}
+                    <td>${startIndex}</td>
+                    <td>${game.user_email}</td>
+                    <td class="long-text">${game.game_name}</td>
+                    <td class="long-text">
+                        <a href="${ensureAbsoluteUrl(game.download_url)}" target="_blank" title="${game.download_url}">${extractDomain(game.download_url)}</a>
+                    </td>
+                    <td class="long-text" title="${game.description || '无说明'}">${game.description || '无说明'}</td>
+                    <td>
+                        <span class="status-badge ${game.status === 'pending' ? 'status-pending' : 'status-processed'}">
+                            ${game.status === 'pending' ? '未处理' : '已处理'}
+                        </span>
+                    </td>
+                    <td>${formatDateTime(game.created_time)}</td>
+                    <td class="action-buttons">
+                        ${isAdmin || currentUserEmail === game.user_email ? `
+                            <button class="btn btn-sm btn-outline-primary edit-btn" data-id="${game.id}">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger delete-btn" data-id="${game.id}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        ` : ''}
+                    </td>
+                `;
+                    gameList.appendChild(row);
+                });
+
+                // 添加事件监听器
+                document.querySelectorAll('.edit-btn').forEach(btn => {
+                    btn.addEventListener('click', function () {
+                        const gameId = this.getAttribute('data-id');
+                        editGame(gameId);
+                    });
+                });
+
+                document.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.addEventListener('click', function () {
+                        const gameId = this.getAttribute('data-id');
+                        showDeleteModal(gameId);
+                    });
+                });
+
+                // 添加复选框事件监听器
+                document.querySelectorAll('.game-checkbox').forEach(checkbox => {
+                    checkbox.addEventListener('change', function () {
+                        const gameId = this.getAttribute('data-id');
+                        if (this.checked) {
+                            selectedGames.add(gameId);
+                        } else {
+                            selectedGames.delete(gameId);
+                        }
+                        updateSelectedCount();
+                        document.getElementById('selectAll').checked = selectedGames.size === games.length;
+                    });
+                });
+            }
+            // 格式化日期时间
+            function formatDateTime(dateString) {
+                try {
+                    const date = new Date(dateString);
+                    if (isNaN(date.getTime())) {
+                        return dateString; // 返回原始字符串
+                    }
+                    return date.toLocaleString('zh-CN');
+                } catch (e) {
+                    return dateString; // 返回原始字符串
+                }
+            }
+
+
+            function ensureAbsoluteUrl(url) {
+                // 如果URL已经是绝对路径（包含://），直接返回
+                if (url.includes('://')) {
+                    return url;
+                }
+
+                // 如果URL以//开头，添加https:前缀
+                if (url.startsWith('//')) {
+                    return 'https:' + url;
+                }
+
+                // 其他情况，假设是相对路径，添加https://前缀
+                return 'https://' + url;
+            }
+
+            // 更新分页控件
+            // 更新分页控件
+            function updatePagination(pagination) {
+                const pageInfoElement = document.getElementById('pageInfo');
+                const start = (pagination.page - 1) * pagination.per_page + 1;
+                const end = Math.min(pagination.page * pagination.per_page, pagination.total);
+                pageInfoElement.textContent = `显示 ${start}-${end} 条，共 ${pagination.total} 条`;
+
+                const paginationElement = document.getElementById('pagination');
+                paginationElement.innerHTML = '';
+
+                // 添加上一页按钮
+                const prevPageItem = document.createElement('li');
+                prevPageItem.className = `page-item ${pagination.page === 1 ? 'disabled' : ''}`;
+                prevPageItem.innerHTML = `<a class="page-link" href="#" id="prevPage">上一页</a>`;
+                prevPageItem.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    if (pagination.page > 1) {
+                        loadGames(pagination.page - 1, currentSearch);
+                    }
+                });
+                paginationElement.appendChild(prevPageItem);
+
+                // 添加页码按钮
+                const startPage = Math.max(1, pagination.page - 2);
+                const endPage = Math.min(pagination.pages, startPage + 4);
+
+                for (let i = startPage; i <= endPage; i++) {
+                    const pageItem = document.createElement('li');
+                    pageItem.className = `page-item ${i === pagination.page ? 'active' : ''}`;
+                    pageItem.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+                    pageItem.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        loadGames(i, currentSearch);
+                    });
+                    paginationElement.appendChild(pageItem);
+                }
+
+                // 添加下一页按钮
+                const nextPageItem = document.createElement('li');
+                nextPageItem.className = `page-item ${pagination.page === pagination.pages ? 'disabled' : ''}`;
+                nextPageItem.innerHTML = `<a class="page-link" href="#" id="nextPage">下一页</a>`;
+                nextPageItem.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    if (pagination.page < pagination.pages) {
+                        loadGames(pagination.page + 1, currentSearch);
+                    }
+                });
+                paginationElement.appendChild(nextPageItem);
+            }
+
+            // 显示Toast消息
+            function showToast(message, type = 'success') {
+                const toastContainer = document.getElementById('toastContainer');
+                const toast = document.createElement('div');
+                toast.className = `toast ${type === 'success' ? 'toast-success' : 'toast-error'}`;
+                toast.innerHTML = `
+                    <div class="toast-header">
+                        <strong class="me-auto">${type === 'success' ? '成功' : '错误'}</strong>
+                        <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+                    </div>
+                    <div class="toast-body">
+                        ${message}
+                    </div>
+                `;
+
+                toastContainer.appendChild(toast);
+                const bsToast = new bootstrap.Toast(toast);
+                bsToast.show();
+
+                // 自动移除toast
+                toast.addEventListener('hidden.bs.toast', function () {
+                    toast.remove();
+                });
+            }
+
+            // 编辑游戏
+            function editGame(gameId) {
+                fetch(`/api/submitted_games/${gameId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            const game = data.data;
+                            document.getElementById('gameId').value = game.id;
+                            document.getElementById('gameName').value = game.game_name;
+                            document.getElementById('downloadUrl').value = game.download_url;
+                            document.getElementById('description').value = game.description || '';
+
+                            document.getElementById('gameModalLabel').textContent = '编辑游戏';
+                            gameModal.show();
+                        } else {
+                            showToast('获取游戏信息失败', 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('获取游戏信息失败:', error);
+                        showToast('获取游戏信息失败', 'error');
+                    });
+            }
+
+            // 显示删除确认模态框
+            function showDeleteModal(gameId) {
+                gameToDelete = gameId;
+                deleteModal.show();
+            }
+
+            // 更新选中计数
+            function updateSelectedCount() {
+                document.getElementById('selectedCount').textContent = `已选择 ${selectedGames.size} 项`;
+            }
+
+            // 事件监听器
+            document.getElementById('addGameBtn').addEventListener('click', function () {
+                document.getElementById('gameForm').reset();
+                document.getElementById('gameId').value = '';
+                document.getElementById('gameModalLabel').textContent = '新增游戏';
+                gameModal.show();
+            });
+
+            document.getElementById('confirmGameBtn').addEventListener('click', function () {
+                const gameId = document.getElementById('gameId').value;
+                const gameName = document.getElementById('gameName').value.trim();
+                const downloadUrl = document.getElementById('downloadUrl').value.trim();
+                const description = document.getElementById('description').value.trim();
+
+                if (!gameName || !downloadUrl) {
+                    showToast('请填写游戏名称和下载地址', 'error');
+                    return;
+                }
+
+                const url = gameId ? `/api/submitted_games/${gameId}` : '/api/submitted_games';
+                const method = gameId ? 'PUT' : 'POST';
+
+                fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        game_name: gameName,
+                        download_url: downloadUrl,
+                        description: description
+                    })
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            gameModal.hide();
+                            showToast(gameId ? '游戏更新成功' : '游戏提交成功');
+                            loadGames(currentPage, currentSearch);
+                            loadStatistics();
+                        } else {
+                            showToast(data.message || '操作失败', 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('操作失败:', error);
+                        showToast('操作失败，请重试', 'error');
+                    });
+            });
+
+            document.getElementById('confirmDeleteBtn').addEventListener('click', function () {
+                if (!gameToDelete) return;
+
+                fetch(`/api/submitted_games/${gameToDelete}`, {
+                    method: 'DELETE'
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            deleteModal.hide();
+                            showToast('删除成功');
+                            loadGames(currentPage, currentSearch);
+                            loadStatistics();
+                        } else {
+                            showToast(data.message || '删除失败', 'error');
+                        }
+                        gameToDelete = null;
+                    })
+                    .catch(error => {
+                        console.error('删除失败:', error);
+                        showToast('删除失败，请重试', 'error');
+                        gameToDelete = null;
+                    });
+            });
+
+            document.getElementById('searchButton').addEventListener('click', function () {
+                currentSearch = document.getElementById('searchInput').value.trim();
+                loadGames(1, currentSearch);
+            });
+
+            document.getElementById('searchInput').addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') {
+                    currentSearch = this.value.trim();
+                    loadGames(1, currentSearch);
+                }
+            });
+
+            // 全选/取消全选
+            document.getElementById('selectAll').addEventListener('change', function () {
+                const checkboxes = document.querySelectorAll('.game-checkbox');
+                checkboxes.forEach(checkbox => {
+                    checkbox.checked = this.checked;
+                    const gameId = checkbox.getAttribute('data-id');
+                    if (this.checked) {
+                        selectedGames.add(gameId);
+                    } else {
+                        selectedGames.delete(gameId);
+                    }
+                });
+                updateSelectedCount();
+            });
+
+            // 批量删除
+            document.getElementById('bulkDeleteBtn').addEventListener('click', function () {
+                if (selectedGames.size === 0) {
+                    showToast('请至少选择一个游戏', 'error');
+                    return;
+                }
+                document.getElementById('deleteCount').textContent = selectedGames.size;
+                bulkDeleteModal.show();
+            });
+
+            document.getElementById('confirmBulkDeleteBtn').addEventListener('click', function () {
+                const gameIds = Array.from(selectedGames);
+                const deletePromises = gameIds.map(id =>
+                    fetch(`/api/submitted_games/${id}`, { method: 'DELETE' })
+                        .then(response => response.json())
+                );
+
+                Promise.all(deletePromises)
+                    .then(results => {
+                        const allSuccess = results.every(result => result.success);
+                        if (allSuccess) {
+                            showToast(`成功删除 ${gameIds.length} 个游戏`);
+                            selectedGames.clear();
+                            updateSelectedCount();
+                            document.getElementById('selectAll').checked = false;
+                            loadGames(currentPage, currentSearch);
+                            loadStatistics();
+                        } else {
+                            showToast('部分删除失败', 'error');
+                        }
+                        bulkDeleteModal.hide();
+                    })
+                    .catch(error => {
+                        console.error('批量删除失败:', error);
+                        showToast('批量删除失败', 'error');
+                        bulkDeleteModal.hide();
+                    });
+            });
+
+            // 管理员操作：标记为已处理
+            document.getElementById('markProcessedBtn').addEventListener('click', function () {
+                if (selectedGames.size === 0) {
+                    showToast('请至少选择一个游戏', 'error');
+                    return;
+                }
+
+                const updatePromises = Array.from(selectedGames).map(id =>
+                    fetch(`/api/submitted_games/${id}/status`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ status: 'processed' })
+                    }).then(response => response.json())
+                );
+
+                Promise.all(updatePromises)
+                    .then(results => {
+                        const allSuccess = results.every(result => result.success);
+                        if (allSuccess) {
+                            showToast(`已标记 ${selectedGames.size} 个游戏为已处理`);
+                            selectedGames.clear();
+                            updateSelectedCount();
+                            document.getElementById('selectAll').checked = false;
+                            loadGames(currentPage, currentSearch);
+                            loadStatistics();
+                        } else {
+                            showToast('部分标记失败', 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('标记失败:', error);
+                        showToast('标记失败', 'error');
+                    });
+            });
+
+            // 管理员操作：标记为未处理
+            document.getElementById('markPendingBtn').addEventListener('click', function () {
+                if (selectedGames.size === 0) {
+                    showToast('请至少选择一个游戏', 'error');
+                    return;
+                }
+
+                const updatePromises = Array.from(selectedGames).map(id =>
+                    fetch(`/api/submitted_games/${id}/status`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ status: 'pending' })
+                    }).then(response => response.json())
+                );
+
+                Promise.all(updatePromises)
+                    .then(results => {
+                        const allSuccess = results.every(result => result.success);
+                        if (allSuccess) {
+                            showToast(`已标记 ${selectedGames.size} 个游戏为未处理`);
+                            selectedGames.clear();
+                            updateSelectedCount();
+                            document.getElementById('selectAll').checked = false;
+                            loadGames(currentPage, currentSearch);
+                            loadStatistics();
+                        } else {
+                            showToast('部分标记失败', 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('标记失败:', error);
+                        showToast('标记失败', 'error');
+                    });
+            });
+
+            // 初始化页面
+            getCurrentUser();
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>私有游戏列表</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#1a1a2e;color:#e0e0e0;padding:20px}h2{color:#fff;font-size:20px;margin-bottom:16px}.card{background:#1e2a4a;border-radius:12px;padding:20px;border:1px solid rgba(255,255,255,0.08)}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.08);white-space:nowrap}th{color:rgba(255,255,255,0.5);font-weight:600;font-size:12px}td{color:#e0e0e0}.loading{text-align:center;padding:40px;color:rgba(255,255,255,0.5)}img.icon{width:28px;height:28px;border-radius:4px;object-fit:cover;vertical-align:middle}.btn{padding:4px 10px;border:none;border-radius:4px;cursor:pointer;font-size:12px;color:#fff}.btn-edit{background:#6c5ce7}.btn-del{background:#e84026}.modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center}.modal-box{background:#16213e;border-radius:12px;padding:24px;width:400px;max-width:90%}.modal-box h3{color:#fff;font-size:16px;margin-bottom:16px}.modal-box label{font-size:12px;color:rgba(255,255,255,0.4);display:block;margin-bottom:4px}.modal-box input{width:100%;padding:8px 10px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:6px;color:#fff;font-size:13px;outline:none;margin-bottom:12px}.modal-box .btn-row{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}.modal-box .btn-row button{padding:8px 20px;border:none;border-radius:6px;cursor:pointer;font-size:13px;color:#fff}.modal-box .btn-save{background:linear-gradient(135deg,#6c5ce7,#a855f7)}.modal-box .btn-cancel{background:rgba(255,255,255,0.1)}</style>
+
+<style id="eye-theme">
+html, body { background: #1a1a2e !important; color: #e0e0e0 !important; font-size: 14px !important; }
+.container-fluid, .container, .card, [class*="card"], .modal-content { background: #16213e !important; border-color: rgba(255,255,255,0.08) !important; }
+table { color: #e0e0e0 !important; }
+table th { background: rgba(255,255,255,0.05) !important; color: rgba(255,255,255,0.7) !important; }
+table td { border-color: rgba(255,255,255,0.06) !important; }
+h1,h2,h3,h4,h5,h6, p, span, label, div { color: #e0e0e0 !important; }
+input, select, textarea, .form-control { background: #0f3460 !important; border-color: rgba(255,255,255,0.15) !important; color: #e0e0e0 !important; }
+.btn-primary, .btn-success { background: linear-gradient(135deg, #6c5ce7, #a855f7) !important; color: #fff !important; border: none !important; }
+.btn-danger { background: #e84026 !important; color: #fff !important; border: none !important; }
+.btn-warning { background: #e67e22 !important; color: #fff !important; border: none !important; }
+.btn-secondary, .btn-default { background: rgba(255,255,255,0.1) !important; color: #e0e0e0 !important; border: none !important; }
+a { color: #a29bfe !important; }
+a:hover { color: #6c5ce7 !important; }
+.nav-tabs .nav-link { color: rgba(255,255,255,0.5) !important; }
+.nav-tabs .nav-link.active { color: #a29bfe !important; border-color: #6c5ce7 !important; }
+.pagination .page-link { background: #0f3460 !important; border-color: rgba(255,255,255,0.1) !important; color: #e0e0e0 !important; }
+.pagination .page-item.active .page-link { background: #6c5ce7 !important; border-color: #6c5ce7 !important; color: #fff !important; }
+.badge-success { background: rgba(0,184,148,0.2) !important; color: #00b894 !important; }
+.badge-danger { background: rgba(232,64,38,0.2) !important; color: #e84026 !important; }
+.badge-warning { background: rgba(230,126,34,0.2) !important; color: #e67e22 !important; }
+.alert { background: #16213e !important; border-color: rgba(255,255,255,0.08) !important; color: #e0e0e0 !important; }
+.alert-success { border-left: 3px solid #00b894 !important; }
+.alert-danger { border-left: 3px solid #e84026 !important; }
+.alert-warning { border-left: 3px solid #e67e22 !important; }
+.alert-info { border-left: 3px solid #6c5ce7 !important; }
+.modal-header { border-bottom-color: rgba(255,255,255,0.08) !important; }
+.modal-footer { border-top-color: rgba(255,255,255,0.08) !important; }
+select option { background: #16213e !important; color: #e0e0e0 !important; }
+.toast { background: #16213e !important; color: #e0e0e0 !important; }
+.text-muted { color: rgba(255,255,255,0.4) !important; }
+pre, code { color: #e0e0e0 !important; }
+</style>
+
+</head>
+<body>
+<h2>私有游戏列表</h2>
+<div class="card" id="listDiv">加载中...</div>
+
+<script>
+var games = [];
+
+function loadList(){
+    var d=document.getElementById('listDiv');
+    d.innerHTML='加载中...';
+    fetch('/api/private_games').then(function(r){return r.json()}).then(function(j){
+        if(!j.success||!j.data||j.data.length===0){d.innerHTML='暂无游戏';return}
+        games=j.data;
+        var h='<table><thead><tr><th>序号</th><th>游戏图标</th><th>游戏名称</th><th>AppID</th><th>包名</th><th>接口地址</th><th>添加时间</th><th>操作</th></tr></thead><tbody>';
+        for(var i=0;i<games.length;i++){
+            var g=games[i];
+            var icon=g.icon_url?'<img class="icon" src="'+g.icon_url+'" onerror="this.style.display=\'none\'">':'<span style="color:rgba(255,255,255,0.2)">无</span>';
+            h+='<tr><td>'+(i+1)+'</td><td>'+icon+'</td><td>'+(g.name||'')+'</td><td>'+(g.appid||'')+'</td><td>'+(g.package_name||'')+'</td><td style="max-width:150px;overflow:hidden;text-overflow:ellipsis">'+(g.api_url||'')+'</td><td>'+(g.created_time||'')+'</td><td><button class="btn btn-edit" onclick="editGame('+i+')">修改</button> <button class="btn btn-del" onclick="delGame('+i+')">删除</button></td></tr>'
+        }
+        h+='</tbody></table>';
+        d.innerHTML=h;
+    }).catch(function(e){d.innerHTML='加载失败'});
+}
+
+function editGame(idx){
+    var g=games[idx];
+    var m=document.createElement('div');
+    m.className='modal';
+    m.innerHTML='<div class="modal-box"><h3>修改游戏</h3>'
+        +'<label>游戏名称</label><input id="edName" value="'+(g.name||'')+'">'
+        +'<label>AppID</label><input id="edAppid" value="'+(g.appid||'')+'">'
+        +'<label>包名</label><input id="edPkg" value="'+(g.package_name||'')+'">'
+        +'<label>接口地址</label><input id="edApi" value="'+(g.api_url||'')+'">'
+        +'<label>游戏图标URL</label><input id="edIcon" value="'+(g.icon_url||'')+'">'
+        +'<div class="btn-row"><button class="btn-cancel" onclick="this.closest(\'.modal\').remove()">取消</button><button class="btn-save" onclick="saveEdit('+idx+')">保存</button></div></div>';
+    document.body.appendChild(m);
+}
+
+function saveEdit(idx){
+    var g=games[idx];
+    var data={
+        name: document.getElementById('edName').value.trim(),
+        appid: document.getElementById('edAppid').value.trim(),
+        package_name: document.getElementById('edPkg').value.trim(),
+        api_url: document.getElementById('edApi').value.trim(),
+        icon_url: document.getElementById('edIcon').value.trim()
+    };
+    fetch('/api/private_games/'+g.id+'/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    .then(function(r){return r.json()}).then(function(j){
+        document.querySelector('.modal').remove();
+        loadList();
+    }).catch(function(){});
+}
+
+function delGame(idx){
+    if(!confirm('确认删除？')) return;
+    fetch('/api/private_games/'+games[idx].id+'/delete',{method:'POST',headers:{'Content-Type':'application/json'}})
+    .then(function(r){return r.json()}).then(function(j){loadList()}).catch(function(){});
+}
+
+loadList();
+</script>
+</body>
+</html>

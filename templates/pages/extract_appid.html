@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提取AppID</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#1a1a2e;color:#e0e0e0;padding:20px}h2{color:#fff;font-size:20px;margin-bottom:16px}.card{background:#1e2a4a;border-radius:12px;padding:20px;border:1px solid rgba(255,255,255,0.08);margin-bottom:16px}textarea,input{width:100%;padding:10px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:8px;color:#fff;font-size:14px;outline:none;margin-bottom:12px}textarea{height:120px}button{padding:10px 24px;background:linear-gradient(135deg,#6c5ce7,#a855f7);border:none;border-radius:8px;color:#fff;font-size:14px;cursor:pointer}.result{background:rgba(255,255,255,0.05);border-radius:8px;padding:12px;margin-top:12px;font-size:13px;word-break:break-all}</style>
+
+
+
+<style id="eye-theme">
+html, body {
+    background: #1a1a2e !important;
+    color: #e0e0e0 !important;
+    font-size: 14px !important;
+}
+.container-fluid, .container, .card, [class*="card"], .modal-content {
+    background: #16213e !important;
+    border-color: rgba(255,255,255,0.08) !important;
+}
+table { color: #e0e0e0 !important; }
+table th { background: rgba(255,255,255,0.05) !important; color: rgba(255,255,255,0.7) !important; }
+table td { border-color: rgba(255,255,255,0.06) !important; }
+h1,h2,h3,h4,h5,h6, p, span, label, div { color: #e0e0e0 !important; }
+input, select, textarea, .form-control {
+    background: #0f3460 !important;
+    border-color: rgba(255,255,255,0.15) !important;
+    color: #e0e0e0 !important;
+}
+.btn-primary, .btn-success { background: linear-gradient(135deg, #6c5ce7, #a855f7) !important; color: #fff !important; border: none !important; }
+.btn-danger { background: #e84026 !important; color: #fff !important; border: none !important; }
+.btn-warning { background: #e67e22 !important; color: #fff !important; border: none !important; }
+.btn-secondary, .btn-default { background: rgba(255,255,255,0.1) !important; color: #e0e0e0 !important; border: none !important; }
+a { color: #a29bfe !important; }
+a:hover { color: #6c5ce7 !important; }
+.nav-tabs .nav-link { color: rgba(255,255,255,0.5) !important; }
+.nav-tabs .nav-link.active { color: #a29bfe !important; border-color: #6c5ce7 !important; }
+.pagination .page-link { background: #0f3460 !important; border-color: rgba(255,255,255,0.1) !important; color: #e0e0e0 !important; }
+.pagination .page-item.active .page-link { background: #6c5ce7 !important; border-color: #6c5ce7 !important; color: #fff !important; }
+.badge-success { background: rgba(0,184,148,0.2) !important; color: #00b894 !important; }
+.badge-danger { background: rgba(232,64,38,0.2) !important; color: #e84026 !important; }
+.badge-warning { background: rgba(230,126,34,0.2) !important; color: #e67e22 !important; }
+.alert { background: #16213e !important; border-color: rgba(255,255,255,0.08) !important; color: #e0e0e0 !important; }
+.alert-success { border-left: 3px solid #00b894 !important; }
+.alert-danger { border-left: 3px solid #e84026 !important; }
+.alert-warning { border-left: 3px solid #e67e22 !important; }
+.alert-info { border-left: 3px solid #6c5ce7 !important; }
+.modal-header { border-bottom-color: rgba(255,255,255,0.08) !important; }
+.modal-footer { border-top-color: rgba(255,255,255,0.08) !important; }
+select option { background: #16213e !important; color: #e0e0e0 !important; }
+.toast { background: #16213e !important; color: #e0e0e0 !important; }
+.text-muted { color: rgba(255,255,255,0.4) !important; }
+pre, code { color: #e0e0e0 !important; }
+</style>
+
+
+</head>
+<body>
+<h2>提取AppID</h2>
+<div class="card">
+<textarea id="inputText" placeholder="粘贴分享卡片链接或页面源码，提取其中的AppID"></textarea>
+<button onclick="extract()">提取</button>
+<div class="result" id="resultDiv" style="display:none"></div>
+</div>
+<script>
+function extract(){
+    var t=document.getElementById('inputText').value;
+    if(!t){return}
+    var m=t.match(/appid[=:]\s*['"]([^'"]+)['"]/)||t.match(/<appid[^>]*>([^<]+)<\/appid>/);
+    if(m){document.getElementById('resultDiv').style.display='';document.getElementById('resultDiv').innerHTML='AppID: '+m[1]}
+    else{document.getElementById('resultDiv').style.display='';document.getElementById('resultDiv').innerHTML='未找到AppID'}
+}
+</script>
+</body>
+</html>

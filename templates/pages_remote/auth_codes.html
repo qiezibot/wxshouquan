@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>对接码管理 - 微信授权平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        /* 样式保持不变 */
+        :root {
+            --primary-color: #6c5ce7;
+            --secondary-color: #5649c0;
+            --accent-color: #00cec9;
+            --light-bg: #f8f9fa;
+            --dark-color: #2d3436;
+            --success-color: #00b894;
+            --warning-color: #fdcb6e;
+            --danger-color: #d63031;
+            --border-radius: 12px;
+            --box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            --transition: all 0.3s ease;
+        }
+
+        body {
+            background-color: #f5f7fb;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #333;
+            padding-top: 20px;
+            padding-bottom: 50px;
+        }
+
+        /* 其他样式保持不变... */
+
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            border-radius: var(--border-radius);
+        }
+
+        /* 吐司通知样式 */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        .toast {
+            background-color: white;
+            border-radius: var(--border-radius);
+            box-shadow: var(--box-shadow);
+            border: none;
+        }
+
+        .toast-success {
+            border-left: 4px solid var(--success-color);
+        }
+
+        .toast-error {
+            border-left: 4px solid var(--danger-color);
+        }
+
+        .toast-warning {
+            border-left: 4px solid var(--warning-color);
+        }
+
+        .toast-info {
+            border-left: 4px solid var(--primary-color);
+        }
+
+        /* 吐司通知样式 */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        .toast {
+            background-color: white;
+            border-radius: var(--border-radius);
+            box-shadow: var(--box-shadow);
+            border: none;
+            min-width: 300px;
+        }
+
+        .toast-success {
+            border-left: 4px solid var(--success-color);
+        }
+
+        .toast-error {
+            border-left: 4px solid var(--danger-color);
+        }
+
+        .toast-warning {
+            border-left: 4px solid var(--warning-color);
+        }
+
+        .toast-info {
+            border-left: 4px solid var(--primary-color);
+        }
+
+        @media (max-width: 768px) {
+            .card-body {
+                padding: 15px;
+            }
+
+            .table-responsive {
+                border-radius: var(--border-radius);
+            }
+
+            .btn-sm {
+                padding: 5px 10px;
+                font-size: 0.8rem;
+            }
+
+            .toast-container {
+                top: 10px;
+                right: 10px;
+                left: 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 吐司通知容器 -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="container-fluid">
+        <div class="page-header">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <h2><i class="bi bi-key me-2"></i>对接码管理</h2>
+                    <p>管理您获取的微信授权码</p>
+                </div>
+                <div class="col-md-6 text-end">
+                    <div class="btn-group">
+                        <button class="btn btn-outline-light" id="exportBtn">
+                            <i class="bi bi-download me-1"></i> 导出
+                        </button>
+                        <button class="btn btn-light" id="helpBtn">
+                            <i class="bi bi-question-circle me-1"></i> 帮助
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 统计卡片 -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="stats-card">
+                    <i class="bi bi-key text-primary"></i>
+                    <div class="number" id="totalCodes">0</div>
+                    <div class="label">总对接码数量</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stats-card">
+                    <i class="bi bi-check-circle text-success"></i>
+                    <div class="number" id="validCodes">0</div>
+                    <div class="label">有效对接码</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stats-card">
+                    <i class="bi bi-x-circle text-danger"></i>
+                    <div class="number" id="invalidCodes">0</div>
+                    <div class="label">已失效</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0"><i class="bi bi-list-ul me-2"></i>我的授权码</h5>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addAuthCodeModal">
+                        <i class="bi bi-plus-circle me-1"></i> 新增对接码
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- 搜索框 -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="search-box">
+                            <i class="bi bi-search"></i>
+                            <input type="text" id="searchInput" class="form-control" placeholder="搜索对接码...">
+                        </div>
+                    </div>
+                    <!-- 在搜索框旁边的按钮组中添加刷新库存按钮 -->
+                    <div class="col-md-6 text-end">
+                        <div class="btn-group">
+                            <button class="btn btn-outline-secondary" id="filterBtn">
+                                <i class="bi bi-filter me-1"></i> 筛选
+                            </button>
+                            <button class="btn btn-outline-secondary" id="refreshBtn">
+                                <i class="bi bi-arrow-repeat me-1"></i> 刷新
+                            </button>
+                            <button class="btn btn-outline-info" id="refreshInventoryBtn" title="刷新库存数量">
+                                <i class="bi bi-arrow-clockwise me-1"></i> 刷新库存
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 超级列表框 -->
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>序号</th>
+                                <th>用户邮箱</th>
+                                <th>对接码</th>
+                                <th>创建时间</th>
+                                <th>用户备注</th>
+                                <th>库存数量</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="authCodesTableBody">
+                            <tr>
+                                <td colspan="8" class="text-center py-4">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">加载中...</span>
+                                    </div>
+                                    <p class="mt-2">正在加载数据...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 分页控件 -->
+                <nav aria-label="Page navigation">
+                    <ul class="pagination justify-content-center mt-4" id="pagination">
+                        <!-- 分页将由JavaScript动态生成 -->
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增对接码模态框 -->
+    <div class="modal fade" id="addAuthCodeModal" tabindex="-1" aria-labelledby="addAuthCodeModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addAuthCodeModalLabel">
+                        <i class="bi bi-plus-circle me-2"></i>新增对接码
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addAuthCodeForm">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="userEmail" class="form-label">用户邮箱</label>
+                                    <input type="email" class="form-control" id="userEmail" value="" readonly>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="authCode" class="form-label">对接码</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="authCode" readonly>
+                                        <button class="btn btn-outline-secondary" type="button" id="generateCodeBtn">
+                                            <i class="bi bi-arrow-repeat"></i> 重新生成
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="createTime" class="form-label">创建时间</label>
+                                    <input type="text" class="form-control" id="createTime" readonly>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="inventoryCount" class="form-label">库存数量</label>
+                                    <input type="number" class="form-control" id="inventoryCount" value="0" readonly>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="userNote" class="form-label">用户备注</label>
+                            <textarea class="form-control" id="userNote" rows="3" placeholder="请输入备注信息..."></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="saveAuthCodeBtn">
+                        <i class="bi bi-check-circle me-1"></i>保存
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 修改对接码模态框 -->
+    <div class="modal fade" id="editAuthCodeModal" tabindex="-1" aria-labelledby="editAuthCodeModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editAuthCodeModalLabel">
+                        <i class="bi bi-pencil-square me-2"></i>修改对接码
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editAuthCodeForm">
+                        <input type="hidden" id="editId">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editUserEmail" class="form-label">用户邮箱</label>
+                                    <input type="email" class="form-control" id="editUserEmail" readonly>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editAuthCode" class="form-label">对接码</label>
+                                    <input type="text" class="form-control" id="editAuthCode" readonly>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editCreateTime" class="form-label">创建时间</label>
+                                    <input type="text" class="form-control" id="editCreateTime" readonly>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editInventoryCount" class="form-label">库存数量</label>
+                                    <input type="number" class="form-control" id="editInventoryCount" min="0" readonly>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editUserNote" class="form-label">用户备注</label>
+                            <textarea class="form-control" id="editUserNote" rows="3"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="updateAuthCodeBtn">
+                        <i class="bi bi-check-circle me-1"></i>更新
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 全局变量
+        let currentPage = 1;
+        const perPage = 10;
+        let totalPages = 1;
+        let currentSearch = '';
+
+        // 显示吐司通知
+        // 显示吐司通知
+        function showToast(message, type = 'success') {
+            const toastContainer = document.getElementById('toastContainer');
+            const toastId = 'toast-' + Date.now();
+
+            const toastHtml = `
+        <div id="${toastId}" class="toast toast-${type}" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <i class="bi ${type === 'success' ? 'bi-check-circle text-success' : type === 'error' ? 'bi-exclamation-circle text-danger' : type === 'warning' ? 'bi-exclamation-triangle text-warning' : 'bi-info-circle text-primary'} me-2"></i>
+                <strong class="me-auto">${type === 'success' ? '成功' : type === 'error' ? '错误' : type === 'warning' ? '警告' : '信息'}</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body">
+                ${message}
+            </div>
+        </div>
+    `;
+
+            toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+
+            const toastElement = document.getElementById(toastId);
+            const toast = new bootstrap.Toast(toastElement, {
+                autohide: true,
+                delay: 3000
+            });
+
+            toast.show();
+
+            // 移除隐藏的吐司
+            toastElement.addEventListener('hidden.bs.toast', function () {
+                toastElement.remove();
+            });
+        }
+
+        // 生成随机对接码
+        function generateAuthCode() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+            let result = 'wx';
+            for (let i = 0; i < 14; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return result;
+        }
+
+        // 格式化日期时间
+        function formatDateTime(dateString) {
+            try {
+                const date = new Date(dateString);
+                // 检查日期是否有效
+                if (isNaN(date.getTime())) {
+                    return dateString; // 返回原始字符串
+                }
+
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                const hours = String(date.getHours()).padStart(2, '0');
+                const minutes = String(date.getMinutes()).padStart(2, '0');
+                const seconds = String(date.getSeconds()).padStart(2, '0');
+
+                return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+            } catch (e) {
+                return dateString;
+            }
+        }
+
+        // 加载对接码数据
+        function loadAuthCodes(page = 1, search = '') {
+            const tableBody = document.getElementById('authCodesTableBody');
+            tableBody.innerHTML = `
+            <tr>
+                <td colspan="8" class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="mt-2">正在加载数据...</p>
+                </td>
+            </tr>
+        `;
+
+            fetch(`/api/auth_codes?page=${page}&per_page=${perPage}&search=${encodeURIComponent(search)}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        renderAuthCodes(data.data);
+                        renderPagination(data.pagination);
+                        updateStats(data.data);
+                    } else {
+                        tableBody.innerHTML = `
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-danger">
+                                <i class="bi bi-exclamation-triangle me-2"></i>加载失败: ${data.message}
+                            </td>
+                        </tr>
+                    `;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="text-center py-4 text-danger">
+                            <i class="bi bi-exclamation-triangle me-2"></i>加载失败，请刷新重试
+                        </td>
+                    </tr>
+                `;
+                });
+        }
+
+
+        // 渲染对接码表格
+        function renderAuthCodes(data) {
+            const tableBody = document.getElementById('authCodesTableBody');
+
+            if (data.length === 0) {
+                tableBody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center py-4">
+                        <i class="bi bi-inbox me-2"></i>暂无对接码数据
+                    </td>
+                </tr>
+            `;
+                return;
+            }
+
+            let html = '';
+            data.forEach((item, index) => {
+                const rowNumber = (currentPage - 1) * perPage + index + 1;
+                html += `
+    <tr>
+        <td>${rowNumber}</td>
+        <td>${item.user_email}</td>
+        <td><span class="auth-code">${item.auth_code}</span></td>
+        <td>${formatDateTime(item.create_time)}</td>
+        <td>${item.user_note || '-'}</td>
+        <td>${item.inventory_count}</td>
+        <td>
+            <span class="badge bg-success">
+                永久有效
+            </span>
+        </td>
+        <td>
+            <button class="btn btn-sm btn-outline-primary edit-btn" data-id="${item.id}">
+                <i class="bi bi-pencil me-1"></i>修改
+            </button>
+            <button class="btn btn-sm btn-outline-danger delete-btn" data-id="${item.id}">
+                <i class="bi bi-trash me-1"></i>删除
+            </button>
+        </td>
+    </tr>
+`;
+            });
+
+            tableBody.innerHTML = html;
+
+            // 添加编辑和删除按钮事件
+            document.querySelectorAll('.edit-btn').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const id = this.getAttribute('data-id');
+                    editAuthCode(id);
+                });
+            });
+
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const id = this.getAttribute('data-id');
+                    deleteAuthCode(id);
+                });
+            });
+        }
+
+
+        // 渲染分页
+        function renderPagination(pagination) {
+            const paginationElement = document.getElementById('pagination');
+            totalPages = pagination.pages;
+
+            if (totalPages <= 1) {
+                paginationElement.innerHTML = '';
+                return;
+            }
+
+            let html = '';
+
+            // 上一页按钮
+            if (currentPage > 1) {
+                html += `
+                    <li class="page-item">
+                        <a class="page-link" href="#" data-page="${currentPage - 1}">
+                            <i class="bi bi-chevron-left"></i> 上一页
+                        </a>
+                    </li>
+                `;
+            } else {
+                html += `
+                    <li class="page-item disabled">
+                        <a class="page-link" href="#" tabindex="-1">
+                            <i class="bi bi-chevron-left"></i> 上一页
+                        </a>
+                    </li>
+                `;
+            }
+
+            // 页码信息
+            html += `
+                <li class="page-item disabled">
+                    <span class="page-link">${currentPage}/${totalPages} 页</span>
+                </li>
+            `;
+
+            // 下一页按钮
+            if (currentPage < totalPages) {
+                html += `
+                    <li class="page-item">
+                        <a class="page-link" href="#" data-page="${currentPage + 1}">
+                            下一页 <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                `;
+            } else {
+                html += `
+                    <li class="page-item disabled">
+                        <a class="page-link" href="#">
+                            下一页 <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                `;
+            }
+
+            paginationElement.innerHTML = html;
+
+            // 添加分页点击事件
+            paginationElement.querySelectorAll('.page-link[data-page]').forEach(link => {
+                link.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    const page = parseInt(this.getAttribute('data-page'));
+                    currentPage = page;
+                    loadAuthCodes(page, currentSearch);
+                });
+            });
+        }
+
+        // 更新统计信息
+        function updateStats(data) {
+            const totalCodes = data.length;
+
+            // 不再根据库存数量判断是否失效，因为对接码是永久有效的
+            // 所有对接码都视为有效
+            const validCodes = totalCodes;
+            const invalidCodes = 0;  // 永久有效，没有失效的
+
+            document.getElementById('totalCodes').textContent = totalCodes;
+            document.getElementById('validCodes').textContent = validCodes;
+            document.getElementById('invalidCodes').textContent = invalidCodes;
+        }
+        // 刷新库存按钮
+        document.getElementById('refreshInventoryBtn').addEventListener('click', function () {
+            this.disabled = true;
+            this.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> 刷新中...';
+
+            fetch('/api/auth_codes/refresh_inventory', {
+                method: 'POST'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('库存数量已刷新');
+                        loadAuthCodes(currentPage, currentSearch); // 重新加载数据
+                    } else {
+                        showToast('刷新失败: ' + data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showToast('刷新失败', 'error');
+                })
+                .finally(() => {
+                    this.disabled = false;
+                    this.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> 刷新库存';
+                });
+        });
+        // 编辑对接码
+        function editAuthCode(id) {
+            fetch(`/api/auth_codes/${id}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('获取数据失败');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        const code = data.data;
+                        document.getElementById('editId').value = code.id;
+                        document.getElementById('editUserEmail').value = code.user_email;
+                        document.getElementById('editAuthCode').value = code.auth_code;
+                        document.getElementById('editCreateTime').value = formatDateTime(code.create_time);
+                        document.getElementById('editInventoryCount').value = code.inventory_count;
+                        document.getElementById('editUserNote').value = code.user_note || '';
+
+                        const modal = new bootstrap.Modal(document.getElementById('editAuthCodeModal'));
+                        modal.show();
+                    } else {
+                        showToast('获取对接码信息失败: ' + data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showToast('获取对接码信息失败', 'error');
+                });
+        }
+
+        // 删除对接码
+        function deleteAuthCode(id) {
+            if (!confirm('确定要删除这个对接码吗？这将同时删除所有相关的库存记录，此操作不可恢复！')) {
+                return;
+            }
+
+            fetch(`/api/auth_codes/${id}`, {
+                method: 'DELETE'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('对接码删除成功');
+                        loadAuthCodes(currentPage, currentSearch);
+                    } else {
+                        showToast('删除失败: ' + data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showToast('删除失败', 'error');
+                });
+        }
+
+        // 初始化页面
+        document.addEventListener('DOMContentLoaded', function () {
+            // 获取当前用户邮箱
+            fetch('/api/current_user')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        document.getElementById('userEmail').value = data.email;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                });
+
+            // 设置当前日期时间
+            const now = new Date();
+            document.getElementById('createTime').value = now.toLocaleString('zh-CN');
+
+            // 生成初始对接码
+            document.getElementById('authCode').value = generateAuthCode();
+
+            // 加载数据
+            loadAuthCodes();
+
+            // 刷新按钮
+            document.getElementById('refreshBtn').addEventListener('click', function () {
+                loadAuthCodes(currentPage, currentSearch);
+            });
+
+            // 搜索功能
+            document.getElementById('searchInput').addEventListener('keyup', function (e) {
+                if (e.key === 'Enter') {
+                    currentSearch = this.value;
+                    currentPage = 1;
+                    loadAuthCodes(currentPage, currentSearch);
+                }
+            });
+
+            // 重新生成对接码按钮
+            document.getElementById('generateCodeBtn').addEventListener('click', function () {
+                document.getElementById('authCode').value = generateAuthCode();
+            });
+
+            // 保存对接码按钮
+            // 保存对接码按钮
+            document.getElementById('saveAuthCodeBtn').addEventListener('click', function () {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = String(now.getMonth() + 1).padStart(2, '0');
+                const day = String(now.getDate()).padStart(2, '0');
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                const beijingTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+                document.getElementById('createTime').value = beijingTime;
+
+                console.log('保存的北京时间:', beijingTime); // 调试用
+
+                const authCodeData = {
+                    auth_code: document.getElementById('authCode').value,
+                    create_time: beijingTime,  // 使用格式化好的北京时间
+                    user_note: document.getElementById('userNote').value,
+                    inventory_count: 0
+                };
+
+                fetch('/api/auth_codes', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(authCodeData)
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            const modal = bootstrap.Modal.getInstance(document.getElementById('addAuthCodeModal'));
+                            modal.hide();
+                            showToast('对接码添加成功！');
+                            loadAuthCodes(currentPage, currentSearch);
+
+                            // 重置表单
+                            document.getElementById('userNote').value = '';
+                            document.getElementById('authCode').value = generateAuthCode();
+                        } else {
+                            showToast('添加失败: ' + data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        showToast('添加失败', 'error');
+                    });
+            });
+            // 更新对接码按钮
+            document.getElementById('updateAuthCodeBtn').addEventListener('click', function () {
+                const id = document.getElementById('editId').value;
+                const authCodeData = {
+                    auth_code: document.getElementById('editAuthCode').value,
+                    create_time: document.getElementById('editCreateTime').value,
+                    user_note: document.getElementById('editUserNote').value,
+                    inventory_count: document.getElementById('editInventoryCount').value
+                };
+
+                fetch(`/api/auth_codes/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(authCodeData)
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            const modal = bootstrap.Modal.getInstance(document.getElementById('editAuthCodeModal'));
+                            modal.hide();
+                            showToast('对接码更新成功！');
+                            loadAuthCodes(currentPage, currentSearch);
+                        } else {
+                            showToast('更新失败: ' + data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        showToast('更新失败', 'error');
+                    });
+            });
+        });
+    </script>
+</body>
+
+</html>

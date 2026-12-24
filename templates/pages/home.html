@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>首页概览</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:transparent;color:#e0e0e0;padding:24px}
+.card{background:#16213e;border-radius:12px;padding:32px 40px;border:1px solid rgba(255,255,255,0.06);text-align:center}
+.num{font-size:40px;color:#a29bfe;font-weight:700}
+.label{font-size:14px;color:rgba(255,255,255,0.4);margin-top:8px}
+.loading{color:rgba(255,255,255,0.3)}
+.grid{display:flex;gap:20px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="grid" id="grid"><div class="loading">加载中...</div></div>
+<script>
+Promise.all([
+    fetch('/api/users').then(function(r){return r.json()}),
+    fetch('/api/auth_codes').then(function(r){return r.json()}),
+    fetch('/api/yyb_accounts?status=alive').then(function(r){return r.json()}),
+    fetch('/api/cards').then(function(r){return r.json()}),
+    fetch('/api/public_games').then(function(r){return r.json()}),
+    fetch('/api/private_games').then(function(r){return r.json()})
+]).then(function(results){
+    var users = results[0], codes = results[1], yyb = results[2], cards = results[3], pub = results[4], pri = results[5];
+    var userCount = users.success&&users.data?users.data.length:0;
+    var codeCount = codes.success&&codes.data?codes.data.length:0;
+    var totalStock = 0; if(codes.success&&codes.data) for(var i=0;i<codes.data.length;i++) totalStock+=codes.data[i].inventory_count||0;
+    var yybCount = yyb.success&&yyb.data?yyb.data.length:0;
+    var cardActive = cards.success&&cards.data?cards.data.filter(function(c){return c.is_active}).length:0;
+    var cardTotal = cards.success&&cards.data?cards.data.length:0;
+    var gameCount = (pub.success&&pub.data?pub.data.length:0)+(pri.success&&pri.data?pri.data.length:0);
+    document.getElementById('grid').innerHTML =
+        '<div class="card"><div class="num">'+userCount+'</div><div class="label">用户数量</div></div>'+
+        '<div class="card"><div class="num">'+totalStock+'</div><div class="label">总库存</div></div>'+
+        '<div class="card"><div class="num">'+codeCount+'</div><div class="label">对接码</div></div>'+
+        '<div class="card"><div class="num">'+gameCount+'</div><div class="label">游戏数量</div></div>'+
+        '<div class="card"><div class="num">'+cardActive+'/'+cardTotal+'</div><div class="label">卡密(激活/总数)</div></div>'+
+        '<div class="card"><div class="num">'+yybCount+'</div><div class="label">yyb在线</div></div>';
+}).catch(function(){document.getElementById('grid').innerHTML='<div class="loading">加载失败</div>'});
+</script>
+</body>
+</html>

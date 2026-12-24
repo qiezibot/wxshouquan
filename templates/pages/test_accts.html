@@ -1,0 +1,18 @@
+﻿<!DOCTYPE html>
+<html><body><div id="accountList"></div>
+<script>
+function refreshList() {
+    document.getElementById('accountList').innerHTML = 'LOADING';
+    fetch('/api/yyb_accounts').then(function(r) { return r.json(); }).then(function(d) {
+        if (!d.success) { document.getElementById('accountList').innerHTML = 'FAIL'; return; }
+        if (!d.data || d.data.length === 0) {
+            document.getElementById('accountList').innerHTML = 'EMPTY';
+        } else {
+            document.getElementById('accountList').innerHTML = 'GOT: ' + d.data.length + ' accounts';
+        }
+    }).catch(function(e) {
+        document.getElementById('accountList').innerHTML = 'ERR: ' + e.message;
+    });
+}
+refreshList();
+</script></body></html>

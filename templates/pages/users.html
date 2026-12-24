@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>用户管理</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#1a1a2e;color:#e0e0e0;padding:20px}h2{color:#fff;font-size:20px;margin-bottom:16px}.card{background:#1e2a4a;border-radius:12px;padding:20px;border:1px solid rgba(255,255,255,0.08)}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.08)}th{color:rgba(255,255,255,0.5);font-weight:600;font-size:12px}td{color:#e0e0e0}.loading{text-align:center;padding:40px;color:rgba(255,255,255,0.5)}</style>
+
+
+
+<style id="eye-theme">
+html, body {
+    background: #1a1a2e !important;
+    color: #e0e0e0 !important;
+    font-size: 14px !important;
+}
+.container-fluid, .container, .card, [class*="card"], .modal-content {
+    background: #16213e !important;
+    border-color: rgba(255,255,255,0.08) !important;
+}
+table { color: #e0e0e0 !important; }
+table th { background: rgba(255,255,255,0.05) !important; color: rgba(255,255,255,0.7) !important; }
+table td { border-color: rgba(255,255,255,0.06) !important; }
+h1,h2,h3,h4,h5,h6, p, span, label, div { color: #e0e0e0 !important; }
+input, select, textarea, .form-control {
+    background: #0f3460 !important;
+    border-color: rgba(255,255,255,0.15) !important;
+    color: #e0e0e0 !important;
+}
+.btn-primary, .btn-success { background: linear-gradient(135deg, #6c5ce7, #a855f7) !important; color: #fff !important; border: none !important; }
+.btn-danger { background: #e84026 !important; color: #fff !important; border: none !important; }
+.btn-warning { background: #e67e22 !important; color: #fff !important; border: none !important; }
+.btn-secondary, .btn-default { background: rgba(255,255,255,0.1) !important; color: #e0e0e0 !important; border: none !important; }
+a { color: #a29bfe !important; }
+a:hover { color: #6c5ce7 !important; }
+.nav-tabs .nav-link { color: rgba(255,255,255,0.5) !important; }
+.nav-tabs .nav-link.active { color: #a29bfe !important; border-color: #6c5ce7 !important; }
+.pagination .page-link { background: #0f3460 !important; border-color: rgba(255,255,255,0.1) !important; color: #e0e0e0 !important; }
+.pagination .page-item.active .page-link { background: #6c5ce7 !important; border-color: #6c5ce7 !important; color: #fff !important; }
+.badge-success { background: rgba(0,184,148,0.2) !important; color: #00b894 !important; }
+.badge-danger { background: rgba(232,64,38,0.2) !important; color: #e84026 !important; }
+.badge-warning { background: rgba(230,126,34,0.2) !important; color: #e67e22 !important; }
+.alert { background: #16213e !important; border-color: rgba(255,255,255,0.08) !important; color: #e0e0e0 !important; }
+.alert-success { border-left: 3px solid #00b894 !important; }
+.alert-danger { border-left: 3px solid #e84026 !important; }
+.alert-warning { border-left: 3px solid #e67e22 !important; }
+.alert-info { border-left: 3px solid #6c5ce7 !important; }
+.modal-header { border-bottom-color: rgba(255,255,255,0.08) !important; }
+.modal-footer { border-top-color: rgba(255,255,255,0.08) !important; }
+select option { background: #16213e !important; color: #e0e0e0 !important; }
+.toast { background: #16213e !important; color: #e0e0e0 !important; }
+.text-muted { color: rgba(255,255,255,0.4) !important; }
+pre, code { color: #e0e0e0 !important; }
+</style>
+
+
+</head>
+<body>
+<h2>用户管理</h2>
+<div class="card" id="listDiv">加载中...</div>
+<script>
+var _userCheckedIds=function(){var c=[];document.querySelectorAll('.user-check:checked').forEach(function(e){c.push(parseInt(e.value))});return c};
+function toggleAllUser(el){document.querySelectorAll('.user-check').forEach(function(e){e.checked=el.checked})}
+function toggleAdmin(id,isAdmin){
+    var url=isAdmin?'/api/users/'+id+'/unset_admin':'/api/users/'+id+'/set_admin';
+    fetch(url,{method:'POST',headers:{'Content-Type':'application/json'}}).then(function(r){return r.json()}).then(function(j){if(j.success)loadUsers();else alert(j.message)})
+}
+function delUser(id){
+    if(!confirm('确定删除用户?'))return;
+    fetch('/api/users/batch_delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[id]})}).then(function(r){return r.json()}).then(function(j){if(j.success)loadUsers();else alert(j.message)})
+}
+function batchDelUsers(){
+    var ids=_userCheckedIds();if(!ids.length){alert('请先选择');return}
+    if(!confirm('确定删除 '+ids.length+' 个用户?'))return;
+    fetch('/api/users/batch_delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:ids})}).then(function(r){return r.json()}).then(function(j){if(j.success)loadUsers();else alert(j.message)})
+}
+function showCreateUser(){
+    var e=document.getElementById('createUserDiv');
+    if(e) e.style.display=e.style.display==='none'?'':'none'
+}
+function createUser(){}
+function randUser(){
+    var email=Math.random().toString(36).slice(2,8)+'@gmail.com';
+    var pwd=Math.random().toString(36).slice(2,10);
+    fetch('/api/users/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pwd})}).then(function(r){return r.json()}).then(function(j){if(j.success)loadUsers();else alert(j.message)})
+}
+function showGenCard(){
+    var e=document.getElementById('genCardDiv');
+    if(e) e.style.display=e.style.display==='none'?'':'none'
+}
+function genCard(){
+    var cnt=parseInt(document.getElementById('cardCount').value)||1;
+    var days=parseInt(document.getElementById('cardDays').value)||30;
+    fetch('/api/cards/batch_generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({count:cnt,expire_days:days})}).then(function(r){return r.json()}).then(function(j){
+        if(j.success){alert('已生成 '+j.cards.length+' 张卡密\n'+j.cards.join('\n'));loadUsers()}else alert(j.message)
+    })}
+
+function loadUsers(){
+    fetch('/api/users').then(function(r){return r.json()}).then(function(j){
+    if(!j.success||!j.data||j.data.length===0){document.getElementById('listDiv').innerHTML='暂无用户';return}
+    var h='<div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px"><button class="btn-sm" style="background:#e84026;padding:4px 10px" onclick="batchDelUsers()">批量删除</button><button class="btn-sm" style="background:#6c5ce7;padding:4px 10px;margin-left:8px" onclick="showCreateUser()">生成用户</button></div><div id="createUserDiv" style="display:none;margin-bottom:8px;margin-top:8px"><input id="newUserEmail" placeholder="邮箱" style="padding:6px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:#0f3460;color:#e0e0e0"> <input id="newUserPwd" type="password" placeholder="密码" style="padding:6px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:#0f3460;color:#e0e0e0"> <button class="btn-sm" style="background:#00b894;padding:4px 10px" onclick="randUser()">随机生成</button></div>';h+='<table><thead><tr><th><input type="checkbox" onclick="toggleAllUser(this)"></th><th>ID</th><th>邮箱</th><th>管理员</th><th>注册时间</th><th>操作</th></tr></thead><tbody>';
+    for(var i=0;i<j.data.length;i++){
+        var u=j.data[i];
+        h+='<tr><td><input type="checkbox" class="user-check" value="'+u.id+'"></td><td>'+u.id+'</td><td>'+(u.email||'')+'</td><td>'+(u.is_admin?'是':'否')+'</td><td>'+(u.created_at||'')+'</td><td><button class="btn-sm" style="background:#6c5ce7;padding:2px 6px;font-size:11px" onclick="toggleAdmin('+u.id+','+u.is_admin+')">'+(u.is_admin?'取消管理员':'设为管理员')+'</button> <button class="btn-sm" style="background:#e84026;padding:2px 6px;font-size:11px" onclick="delUser('+u.id+')">删除</button></td></tr>'
+    }
+    h+='</tbody></table>';
+    document.getElementById('listDiv').innerHTML=h;
+    }).catch(function(e){document.getElementById('listDiv').innerHTML='加载失败'});
+}
+loadUsers();
+</script>
+</body>
+</html>

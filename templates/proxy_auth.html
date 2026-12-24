@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>微信授权</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #f5f5f5; font-family: sans-serif; }
+        #auth-frame { width: 100%; height: 100vh; border: none; }
+        .loading {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; height: 100vh; color: #666;
+        }
+        .loading .spinner { width: 40px; height: 40px; border: 3px solid #eee; border-top-color: #07c160; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p>正在加载微信授权页面...</p>
+    </div>
+    <iframe id="auth-frame" src="" style="display:none"></iframe>
+    <script>
+        const targetUrl = new URLSearchParams(location.search).get('url') || 'about:blank';
+        const frame = document.getElementById('auth-frame');
+        const loading = document.getElementById('loading');
+
+        // Inject JS into the iframe to extract uuid and code
+        frame.onload = function() {
+            try {
+                const doc = frame.contentDocument || frame.contentWindow.document;
+                if (doc && doc.location.href !== 'about:blank') {
+                    loading.style.display = 'none';
+                    frame.style.display = 'block';
+                    
+                    // Inject script to extract UUID from page content
+                    const script = doc.createElement('script');
+                    script.textContent = `
+                        (function() {
+                            // Try to extract UUID from various sources
+                            function extractUuid() {
+                                // Check URL params
+                                const urlParams = new URLSearchParams(window.location.search);
+                                const uuid = urlParams.get('uuid') || urlParams.get('state') || urlParams.get('id');
+                                if (uuid) {
+                                    window.extracted_uuid = uuid;
+                                    return;
+                                }
+                                
+                                // Check page content for UUID patterns
+                                const body = document.body.innerText;
+                                const match = body.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+                                if (match) {
+                                    window.extracted_uuid = match[0];
+                                    return;
+                                }
+                                
+                                // Try to find from meta/script tags
+                                document.querySelectorAll('script').forEach(function(s) {
+                                    if (s.src) {
+                                        var m = s.src.match(/uuid=([^&]+)/);
+                                        if (m) window.extracted_uuid = m[1];
+                                    }
+                                });
+                            }
+                            
+                            // Monitor URL changes for redirect with code
+                            var lastUrl = window.location.href;
+                            setInterval(function() {
+                                if (window.location.href !== lastUrl) {
+                                    lastUrl = window.location.href;
+                                    var codeMatch = lastUrl.match(/code=([^&]+)/);
+                                    if (codeMatch) {
+                                        // Send code to parent
+                                        window.parent.postMessage({
+                                            type: 'auth_code',
+                                            code: window.location.href,
+                                            extractedCode: codeMatch[1]
+                                        }, '*');
+                                    }
+                                }
+                            }, 500);
+                            
+                            extractUuid();
+                            
+                            // Also try after page fully loads
+                            setTimeout(extractUuid, 2000);
+                        })();
+                    `;
+                    doc.body.appendChild(script);
+                }
+            } catch(e) {
+                // Cross-origin iframe - listen for postMessage instead
+                console.log('Cross-origin iframe, waiting for postMessage');
+            }
+        };
+
+        // Listen for auth code from iframe
+        window.addEventListener('message', function(event) {
+            if (event.data && event.data.type === 'auth_code') {
+                // Send to parent (dashboard)
+                window.parent.postMessage({
+                    type: 'auth_success',
+                    code: event.data.code,
+                    extractedCode: event.data.extractedCode
+                }, '*');
+                
+                // Also store in parent for polling
+                if (window.parent) {
+                    try {
+                        window.parent.extracted_uuid = event.data.extractedCode || event.data.code;
+                    } catch(e) {}
+                }
+            }
+        });
+
+        // Start loading the auth page
+        frame.src = targetUrl;
+    </script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>yyb账号管理</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #1a1a2e; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { font-size: 20px; margin-bottom: 16px; color: #fff; }
+        h2 { font-size: 16px; margin-bottom: 12px; color: #fff; }
+        .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+        .btn { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-size: 14px; font-weight: 600; color: #fff; }
+        .btn-primary { background: linear-gradient(135deg, #a855f7, #6c5ce7); }
+        .btn-success { background: linear-gradient(135deg, #00b894, #00cec9); }
+        .btn-danger { background: #e84026; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+        select { padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); background: #0f3460; color: #e0e0e0; font-size: 14px; outline: none; }
+        table { width: 100%; border-collapse: collapse; background: #1e2a4a; border-radius: 8px; overflow: hidden; }
+        th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; }
+        th { background: rgba(255,255,255,0.04); color: #a29bfe; font-weight: 600; }
+        td { color: #ccc; }
+        .empty { text-align: center; padding: 40px; color: #666; }
+        .section { background: #1e2a4a; border-radius: 12px; padding: 20px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.08); }
+        .msg { padding: 10px; border-radius: 6px; margin-top: 10px; font-size: 13px; background: rgba(255,255,255,0.05); }
+        .msg.success { border-left: 3px solid #00b894; }
+        .msg.error { border-left: 3px solid #e84026; }
+    </style>
+
+<style id="eye-theme">
+html, body { background: #1a1a2e !important; color: #e0e0e0 !important; font-size: 14px !important; }
+.container-fluid, .container, .card, [class*="card"], .modal-content { background: #16213e !important; border-color: rgba(255,255,255,0.08) !important; }
+table { color: #e0e0e0 !important; }
+table th { background: rgba(255,255,255,0.05) !important; color: rgba(255,255,255,0.7) !important; }
+table td { border-color: rgba(255,255,255,0.06) !important; }
+h1,h2,h3,h4,h5,h6, p, span, label, div { color: #e0e0e0 !important; }
+input, select, textarea, .form-control { background: #0f3460 !important; border-color: rgba(255,255,255,0.15) !important; color: #e0e0e0 !important; }
+.btn-primary, .btn-success { background: linear-gradient(135deg, #6c5ce7, #a855f7) !important; color: #fff !important; border: none !important; }
+.btn-danger { background: #e84026 !important; color: #fff !important; border: none !important; }
+.btn-warning { background: #e67e22 !important; color: #fff !important; border: none !important; }
+.btn-secondary, .btn-default { background: rgba(255,255,255,0.1) !important; color: #e0e0e0 !important; border: none !important; }
+a { color: #a29bfe !important; }
+a:hover { color: #6c5ce7 !important; }
+.nav-tabs .nav-link { color: rgba(255,255,255,0.5) !important; }
+.nav-tabs .nav-link.active { color: #a29bfe !important; border-color: #6c5ce7 !important; }
+.pagination .page-link { background: #0f3460 !important; border-color: rgba(255,255,255,0.1) !important; color: #e0e0e0 !important; }
+.pagination .page-item.active .page-link { background: #6c5ce7 !important; border-color: #6c5ce7 !important; color: #fff !important; }
+.badge-success { background: rgba(0,184,148,0.2) !important; color: #00b894 !important; }
+.badge-danger { background: rgba(232,64,38,0.2) !important; color: #e84026 !important; }
+.badge-warning { background: rgba(230,126,34,0.2) !important; color: #e67e22 !important; }
+.alert { background: #16213e !important; border-color: rgba(255,255,255,0.08) !important; color: #e0e0e0 !important; }
+.alert-success { border-left: 3px solid #00b894 !important; }
+.alert-danger { border-left: 3px solid #e84026 !important; }
+.alert-warning { border-left: 3px solid #e67e22 !important; }
+.alert-info { border-left: 3px solid #6c5ce7 !important; }
+.modal-header { border-bottom-color: rgba(255,255,255,0.08) !important; }
+.modal-footer { border-top-color: rgba(255,255,255,0.08) !important; }
+select option { background: #16213e !important; color: #e0e0e0 !important; }
+.toast { background: #16213e !important; color: #e0e0e0 !important; }
+.text-muted { color: rgba(255,255,255,0.4) !important; }
+pre, code { color: #e0e0e0 !important; }
+</style>
+
+</head>
+<body>
+<div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h1>yyb 账号管理</h1>
+        <a href="/dashboard" style="color:#a29bfe;font-size:13px">返回控制台</a>
+    </div>
+
+    <div class="toolbar">
+        <button class="btn btn-primary" onclick="addAccount()">+ 添加账号</button>
+        <button class="btn" style="background:#2d3436" onclick="refreshList()">刷新</button>
+        <button class="btn btn-success" onclick="batchGetCode()">全部获取Code并入库</button>
+        <span id="batchMsg" style="font-size:13px;color:rgba(255,255,255,0.5)"></span>
+    </div>
+    <div id="listDiv">加载中...</div>
+</div>
+
+<script>
+    var accounts = [];
+    var games = [];
+
+    function loadGames(){
+        var names={};
+        Promise.all([
+            fetch('/api/public_games').then(function(r){return r.json()}),
+            fetch('/api/private_games').then(function(r){return r.json()})
+        ]).then(function(results){
+            for(var r=0;r<results.length;r++){
+                var j=results[r];
+                if(j.success&&j.data) for(var i=0;i<j.data.length;i++){
+                    var gn=j.data[i].name||j.data[i].game_name;
+                    if(gn) names[gn]=true;
+                }
+            }
+            var list=[];
+            for(var n in names) list.push({id:n,name:n,appid:''});
+            games=list;
+            refreshList();
+        }).catch(function(){refreshList()});
+    }
+
+    function refreshList(){
+        var d=document.getElementById('listDiv');
+        d.innerHTML='加载中...';
+        fetch('/api/yyb_accounts').then(function(r){return r.json()}).then(function(j){
+            if(!j.success||!j.data||j.data.length===0){
+                d.innerHTML='暂无账号，点击"添加账号"扫码登录';
+                return;
+            }
+            accounts=j.data;
+            var h='<table><thead><tr><th>ID</th><th>昵称</th><th>OpenID</th><th>状态</th><th>游戏名称</th><th>操作</th></tr></thead><tbody>';
+            for(var i=0;i<accounts.length;i++){
+                var a=accounts[i];
+                var n=a.nickname||'-';
+                var o=a.openid?a.openid.substring(0,16)+'...':'-';
+                var s=a.status==='alive'?'<span style="color:#00b894">在线</span>':'<span style="color:#e84026">离线</span>';
+                var selOpts='<select class="gameSel" style="padding:4px 8px;border-radius:4px;border:1px solid rgba(255,255,255,0.15);background:#0f3460;color:#e0e0e0;font-size:12px;min-width:140px">';
+                for(var g=0;g<games.length;g++){
+                    selOpts+='<option value="'+games[g].id+'" data-appid="'+games[g].appid+'">'+games[g].name+'</option>'
+                }
+                if(games.length===0) selOpts+='<option value="">暂无游戏</option>';
+                for(var g=0;g<games.length;g++){
+                    selOpts+='<option value="'+games[g].id+'" data-appid="'+games[g].appid+'">'+games[g].name+'</option>'
+                }
+                selOpts+='</select>';
+                h+='<tr><td>'+a.id+'</td><td>'+n+'</td><td>'+o+'</td><td>'+s+'</td><td>'+selOpts+'</td>'
+                    +'<td><button class="btn btn-sm btn-success" onclick="getCodeAndSave(this,'+i+')">获取Code并写入</button> '
+                    +'<button class="btn btn-sm btn-danger" onclick="delAccount('+i+')">删除</button></td></tr>';
+            }
+            h+='</tbody></table>';
+            d.innerHTML=h;
+        }).catch(function(e){
+            d.innerHTML='yyb服务未启动 ('+e.message+')';
+        });
+    }
+
+    function addAccount(){
+        var m=document.createElement('div');
+        m.style.cssText="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9998;display:flex;align-items:center;justify-content:center";
+        m.innerHTML='<div style="background:#1a1a2e;border-radius:12px;padding:24px;text-align:center;max-width:480px;width:90%">'
+            +'<h3 style="color:#fff;margin-bottom:10px">扫码登录</h3>'
+            +'<iframe src="http://127.0.0.1:8000/scan" style="width:100%;height:400px;border:none;border-radius:6px"></iframe>'
+            +'<p style="color:#999;font-size:13px;margin:8px 0">扫码成功后点击刷新</p>'
+            +'<button onclick="this.parentElement.parentElement.remove()" style="padding:8px 24px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#ccc;cursor:pointer;font-size:13px">关闭</button></div>';
+        document.body.appendChild(m);
+    }
+
+    function delAccount(idx){
+        if(!confirm('确认删除此yyb账号？')) return;
+        var a=accounts[idx];
+        fetch('/api/yyb_accounts/'+a.id+'/delete',{method:'POST'})
+        .then(function(r){return r.json()}).then(function(j){
+            if(j.success) refreshList();
+            else alert('删除失败: '+j.message);
+        }).catch(function(e){alert('删除失败: '+e.message)});
+    }
+
+    // 单账号：从行内下拉选游戏 -> 获取Code -> 写入库存
+    function getCodeAndSave(btn,idx){
+        var a=accounts[idx];
+        var sel=btn.parentElement.parentElement.querySelector('.gameSel');
+        if(!sel||!sel.value){alert('该行未选择游戏');return}
+        var appid=sel.options[sel.selectedIndex].getAttribute('data-appid');
+        btn.disabled=true;btn.textContent='获取中...';
+        fetch('/api/yyb_get_code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ref:a.id,app_id:appid})})
+        .then(function(r){return r.json()}).then(function(jj){
+            if(!jj.success){alert('失败: '+(jj.message||''));btn.disabled=false;btn.textContent='获取Code并写入';return}
+            var code=jj.code;
+            fetch('/api/manual_add_inventory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth_code_id:parseInt(sel.value),code:code})})
+            .then(function(r2){return r2.json()}).then(function(j2){
+                btn.disabled=false;btn.textContent='获取Code并写入';
+                if(j2.success) alert('✅ 写入成功: '+code);
+                else alert('❌ 写入失败: '+(j2.message||''));
+            }).catch(function(){btn.disabled=false;btn.textContent='获取Code并写入';alert('写入请求失败')})
+        }).catch(function(){btn.disabled=false;btn.textContent='获取Code并写入';alert('获取Code失败')});
+    }
+
+    // 批量：遍历所有在线账号获取Code
+    function batchGetCode(){
+        var d=document.getElementById('batchMsg');
+        d.textContent='开始批量获取Code...';
+        fetch('/api/yyb_accounts?status=alive').then(function(r){return r.json()}).then(function(j){
+            if(!j.success||!j.data||j.data.length===0){
+                d.textContent='没有在线账号';return
+            }
+            var alives=j.data;
+            d.textContent='找到 '+alives.length+' 个在线账号...';
+            var idx=0;
+            function next(){
+                if(idx>=alives.length){d.textContent+=' ✅ 全部完成';return}
+                var a=alives[idx];
+                idx++;
+                d.textContent+='\n⏳ 账号 '+a.nickname+'... ';
+                // 用第一个有 app_id 的 auth_code
+                var appid='';
+                var cid='';
+                for(var gg=0;gg<games.length;gg++){
+                    if(games[gg].appid){appid=games[gg].appid;cid=games[gg].id;break}
+                }
+                if(!appid){d.textContent+='❌ 无可用游戏';next();return}
+                fetch('/api/yyb_get_code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ref:a.id,app_id:appid})})
+                .then(function(r){return r.json()}).then(function(jj){
+                    if(!jj.success){d.textContent+='❌ '+(jj.message||'失败');next();return}
+                    var code=jj.code;
+                    fetch('/api/manual_add_inventory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth_code_id:parseInt(cid),code:code})})
+                    .then(function(r2){return r2.json()}).then(function(j2){
+                        d.textContent+=j2.success?'✅ '+code:'⚠️ 写入失败';
+                        next();
+                    }).catch(function(){d.textContent+='❌ 写入异常';next();})
+                }).catch(function(){d.textContent+='❌ 请求失败';next();})
+            }
+            next();
+        }).catch(function(e){d.textContent='加载账号失败: '+e.message});
+    }
+
+    loadGames();</script>
+</body>
+</html>

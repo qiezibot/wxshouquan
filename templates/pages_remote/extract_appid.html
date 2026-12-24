@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>提取AppID - 微信授权平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary-color: #6c5ce7;
+            --secondary-color: #5649c0;
+            --success-color: #00b894;
+            --warning-color: #fdcb6e;
+            --danger-color: #d63031;
+        }
+
+        body {
+            background-color: #f5f7fb;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .upload-area {
+            border: 2px dashed #dee2e6;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background-color: #f8f9fa;
+        }
+
+        .upload-area.dragover {
+            border-color: var(--primary-color);
+            background-color: rgba(108, 92, 231, 0.05);
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            color: var(--primary-color);
+            margin-bottom: 15px;
+        }
+
+        .appid-card {
+            transition: transform 0.2s;
+        }
+
+        .appid-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .appid-code {
+            font-family: monospace;
+            background-color: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 6px;
+            word-break: break-all;
+        }
+
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        .toast {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border: none;
+            min-width: 300px;
+        }
+
+        .toast-success {
+            border-left: 4px solid var(--success-color);
+        }
+
+        .toast-error {
+            border-left: 4px solid var(--danger-color);
+        }
+
+        .history-table td {
+            vertical-align: middle;
+        }
+
+        .history-table .appid-badge {
+            max-width: 300px;
+            overflow-x: auto;
+        }
+
+        .checkbox-cell {
+            width: 40px;
+            text-align: center;
+        }
+
+        .batch-actions {
+            display: none;
+            margin-bottom: 15px;
+            gap: 10px;
+            align-items: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="container-fluid py-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2><i class="bi bi-file-earmark-zip me-2" style="color: var(--primary-color);"></i>提取AppID</h2>
+                <p class="text-muted">上传APK文件，自动提取微信AppID（处理完自动删除文件，不占空间）</p>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-outline-secondary" id="refreshHistoryBtn">
+                    <i class="bi bi-arrow-repeat me-1"></i>刷新
+                </button>
+            </div>
+        </div>
+
+        <!-- 上传区域 -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="upload-area" id="uploadArea">
+                    <i class="bi bi-cloud-upload upload-icon"></i>
+                    <h5>点击或拖拽APK文件到此区域</h5>
+                    <p class="text-muted mb-0">支持 .apk 格式，最大500MB，处理完自动删除</p>
+                    <input type="file" id="fileInput" accept=".apk" style="display: none;">
+                </div>
+
+                <div id="uploadProgress" class="mt-3 d-none">
+                    <div class="progress">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%">0%</div>
+                    </div>
+                    <p class="text-muted mt-2 text-center">正在上传和解析...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 提取结果 -->
+        <div id="resultArea" class="card shadow-sm mb-4 d-none">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-check-circle text-success me-2"></i>提取结果</h5>
+                <button class="btn btn-sm btn-outline-secondary" id="closeResultBtn">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    共提取到 <strong id="appidCount">0</strong> 个AppID
+                </div>
+                <div id="appidList" class="row">
+                    <!-- AppID列表将动态生成 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 历史记录 -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>历史记录</h5>
+                <div>
+                    <button class="btn btn-sm btn-danger me-2" id="clearAllBtn">
+                        <i class="bi bi-trash3 me-1"></i>清空全部
+                    </button>
+                    <button class="btn btn-sm btn-outline-primary" id="batchDeleteBtn">
+                        <i class="bi bi-check2-square me-1"></i>批量删除
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="batch-actions" id="batchActions">
+                    <span class="text-muted" id="selectedCount">已选择 0 项</span>
+                    <button class="btn btn-sm btn-danger" id="confirmBatchDeleteBtn">
+                        <i class="bi bi-trash me-1"></i>删除选中
+                    </button>
+                    <button class="btn btn-sm btn-secondary" id="cancelBatchBtn">
+                        <i class="bi bi-x me-1"></i>取消
+                    </button>
+                </div>
+
+                <div id="historyList"></div>
+                <div id="loadingHistory" class="text-center py-4 d-none">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="mt-2 text-muted">加载历史记录...</p>
+                </div>
+                <div class="pagination-container mt-3" id="paginationContainer"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加游戏模态框（游戏名称自动提取，包名手动填写） -->
+    <div class="modal fade" id="addGameModal" tabindex="-1" aria-labelledby="gameModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="gameModalLabel">
+                        <i class="bi bi-plus-circle me-2"></i>添加到私有游戏
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addGameForm">
+                        <input type="hidden" id="addGameId" value="">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">游戏名称 <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="gameName" placeholder="正在自动提取..."
+                                        required>
+                                    <div class="form-text text-success">✓ 系统自动从微信页面提取</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">App ID <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="appId" readonly required>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Package Name <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="packageName"
+                                        placeholder="例如: com.tencent.tmgp.sgame" required>
+                                    <div class="form-text">请手动填写包名</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">游戏图标URL (可选)</label>
+                                    <input type="text" class="form-control" id="iconUrl" placeholder="填写图标的网络地址">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">接口地址 <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="apiUrl" readonly
+                                    style="background-color: #f8f9fa;">
+                                <button class="btn btn-outline-secondary" type="button" id="copyApiUrlBtn">
+                                    <i class="bi bi-clipboard"></i> 复制
+                                </button>
+                            </div>
+                            <div class="form-text mt-1">
+                                <i class="bi bi-info-circle"></i> 系统已根据AppID自动生成标准授权URL
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="confirmAddGameBtn">
+                        <i class="bi bi-save me-1"></i>确认添加
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 清空确认模态框 -->
+    <div class="modal fade" id="clearAllModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-danger"><i class="bi bi-exclamation-triangle me-2"></i>确认清空</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>确定要清空所有历史记录吗？此操作不可恢复！</p>
+                    <p class="text-muted" id="clearCountInfo"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-danger" id="confirmClearAllBtn">确认清空</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentPage = 1;
+        const perPage = 10;
+        let totalPages = 1;
+        let addGameModal = new bootstrap.Modal(document.getElementById('addGameModal'));
+        let clearAllModal = new bootstrap.Modal(document.getElementById('clearAllModal'));
+        let batchMode = false;
+        let selectedRecords = new Set();
+
+        function showToast(message, type = 'success') {
+            const toastContainer = document.getElementById('toastContainer');
+            const toastId = 'toast-' + Date.now();
+            const toastHtml = `
+                <div id="${toastId}" class="toast toast-${type}" role="alert">
+                    <div class="toast-header">
+                        <i class="bi ${type === 'success' ? 'bi-check-circle text-success' : 'bi-exclamation-circle text-danger'} me-2"></i>
+                        <strong class="me-auto">${type === 'success' ? '成功' : '错误'}</strong>
+                        <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+                    </div>
+                    <div class="toast-body">${message}</div>
+                </div>
+            `;
+            toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+            const toastElement = document.getElementById(toastId);
+            const toast = new bootstrap.Toast(toastElement, { autohide: true, delay: 3000 });
+            toast.show();
+            toastElement.addEventListener('hidden.bs.toast', () => toastElement.remove());
+        }
+
+        function generateAuthUrlByAppid(appid) {
+            const bundleId = "com.feiyu.luobo4";
+            const scope = "snsapi_base,snsapi_userinfo,snsapi_friend,snsapi_message";
+            const state = "weixin";
+            return `https://open.weixin.qq.com/connect/app/qrconnect?appid=${appid}&bundleid=${bundleId}&scope=${scope}&state=${state}`;
+        }
+
+        function updateApiUrlByAppid() {
+            const appid = document.getElementById('appId').value;
+            const apiUrlInput = document.getElementById('apiUrl');
+            if (appid && appid.trim() !== '') {
+                apiUrlInput.value = generateAuthUrlByAppid(appid);
+            } else {
+                apiUrlInput.value = '';
+            }
+        }
+
+        function copyApiUrl() {
+            const apiUrl = document.getElementById('apiUrl').value;
+            if (!apiUrl) {
+                showToast('没有可复制的内容', 'warning');
+                return;
+            }
+            navigator.clipboard.writeText(apiUrl).then(() => {
+                showToast('已复制授权链接');
+            }).catch(() => {
+                showToast('复制失败', 'error');
+            });
+        }
+
+        // 提取游戏名称（后端API）
+        async function extractGameName(appid) {
+            try {
+                const response = await fetch('/api/extract_game_name', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ appid: appid })
+                });
+                const data = await response.json();
+                if (data.success && data.game_name) {
+                    return data.game_name;
+                }
+                return '';
+            } catch (error) {
+                console.error('提取游戏名称失败:', error);
+                return '';
+            }
+        }
+
+        // 显示添加游戏模态框（自动提取游戏名称）
+        async function showAddGameModal(appid) {
+            // 重置表单
+            document.getElementById('addGameForm').reset();
+            document.getElementById('addGameId').value = '';
+            document.getElementById('appId').value = appid;
+            document.getElementById('packageName').value = '';
+            document.getElementById('iconUrl').value = '';
+            updateApiUrlByAppid();
+
+            // 设置游戏名称为"加载中..."
+            const gameNameInput = document.getElementById('gameName');
+            gameNameInput.value = '正在提取游戏名称...';
+            gameNameInput.placeholder = '正在提取...';
+
+            // 显示模态框
+            addGameModal.show();
+
+            // 后台提取游戏名称
+            const gameName = await extractGameName(appid);
+            if (gameName) {
+                gameNameInput.value = gameName;
+                gameNameInput.placeholder = '';
+                showToast(`成功提取游戏名称：${gameName}`, 'success');
+            } else {
+                gameNameInput.value = '';
+                gameNameInput.placeholder = '未能自动提取，请手动填写';
+                showToast('未能自动提取游戏名称，请手动填写', 'warning');
+            }
+        }
+
+        function confirmAddGame() {
+            const appid = document.getElementById('appId').value;
+            const gameName = document.getElementById('gameName').value.trim();
+            const packageName = document.getElementById('packageName').value.trim();
+            const iconUrl = document.getElementById('iconUrl').value.trim();
+            const apiUrl = document.getElementById('apiUrl').value.trim();
+
+            if (!gameName) {
+                showToast('请填写游戏名称', 'error');
+                return;
+            }
+            if (!appid) {
+                showToast('AppID 不能为空', 'error');
+                return;
+            }
+            if (!packageName) {
+                showToast('请填写 Package Name', 'error');
+                return;
+            }
+            if (!apiUrl) {
+                showToast('接口地址生成失败，请检查AppID', 'error');
+                return;
+            }
+
+            console.log('保存的数据:', {  // 添加调试日志
+                appid: appid,
+                game_name: gameName,
+                package_name: packageName,
+                icon_url: iconUrl,
+                api_url: apiUrl
+            });
+
+            fetch('/api/add_appid_to_private', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    appid: appid,
+                    game_name: gameName,
+                    package_name: packageName,
+                    icon_url: iconUrl,
+                    api_url: apiUrl
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('添加成功！游戏已添加到私有列表');
+                        addGameModal.hide();
+                    } else {
+                        showToast(data.message || '添加失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    showToast('添加失败: ' + error.message, 'error');
+                });
+        }
+        function formatFileSize(bytes) {
+            if (!bytes) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function formatDateTime(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleString('zh-CN');
+        }
+
+        // 上传文件
+        function uploadFile(file) {
+            if (!file.name.toLowerCase().endsWith('.apk')) {
+                showToast('请上传APK文件', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            document.getElementById('uploadProgress').classList.remove('d-none');
+            const progressBar = document.querySelector('#uploadProgress .progress-bar');
+            let progress = 0;
+            const interval = setInterval(() => {
+                if (progress < 90) {
+                    progress += 10;
+                    progressBar.style.width = progress + '%';
+                    progressBar.textContent = progress + '%';
+                }
+            }, 200);
+
+            fetch('/api/upload_apk', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => response.json())
+                .then(data => {
+                    clearInterval(interval);
+                    progressBar.style.width = '100%';
+                    progressBar.textContent = '100%';
+                    setTimeout(() => {
+                        document.getElementById('uploadProgress').classList.add('d-none');
+                        progressBar.style.width = '0%';
+                        progressBar.textContent = '0%';
+                    }, 500);
+                    if (data.success) {
+                        showToast(data.message);
+                        displayResults(data.data);
+                        loadHistory();
+                    } else {
+                        showToast(data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    clearInterval(interval);
+                    document.getElementById('uploadProgress').classList.add('d-none');
+                    showToast('上传失败: ' + error.message, 'error');
+                });
+        }
+
+        function displayResults(data) {
+            const resultArea = document.getElementById('resultArea');
+            const appidCount = document.getElementById('appidCount');
+            const appidList = document.getElementById('appidList');
+            appidCount.textContent = data.count;
+
+            if (data.appids && data.appids.length > 0) {
+                appidList.innerHTML = '';
+                data.appids.forEach((appid, index) => {
+                    const col = document.createElement('div');
+                    col.className = 'col-md-6 col-lg-4 mb-3';
+                    col.innerHTML = `
+                        <div class="card appid-card h-100">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <span class="badge bg-primary">#${index + 1}</span>
+                                    <button class="btn btn-sm btn-outline-success add-to-game" data-appid="${appid}">
+                                        <i class="bi bi-plus-circle"></i> 添加到游戏
+                                    </button>
+                                </div>
+                                <div class="appid-code mb-2">
+                                    <code>${appid}</code>
+                                </div>
+                                <div class="mt-2">
+                                    <button class="btn btn-sm btn-outline-info copy-appid" data-appid="${appid}">
+                                        <i class="bi bi-clipboard"></i> 复制AppID
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    appidList.appendChild(col);
+                });
+                document.querySelectorAll('.add-to-game').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const appid = btn.dataset.appid;
+                        showAddGameModal(appid);
+                    });
+                });
+                document.querySelectorAll('.copy-appid').forEach(btn => {
+                    btn.addEventListener('click', () => copyToClipboard(btn.dataset.appid));
+                });
+                resultArea.classList.remove('d-none');
+            } else {
+                appidList.innerHTML = '<div class="alert alert-warning">未找到任何AppID</div>';
+                resultArea.classList.remove('d-none');
+            }
+        }
+
+        document.getElementById('closeResultBtn')?.addEventListener('click', function () {
+            document.getElementById('resultArea').classList.add('d-none');
+        });
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('已复制: ' + text);
+            }).catch(() => {
+                showToast('复制失败', 'error');
+            });
+        }
+
+        // 绑定按钮事件
+        const confirmAddGameBtn = document.getElementById('confirmAddGameBtn');
+        if (confirmAddGameBtn) {
+            const newBtn = confirmAddGameBtn.cloneNode(true);
+            confirmAddGameBtn.parentNode.replaceChild(newBtn, confirmAddGameBtn);
+            newBtn.addEventListener('click', confirmAddGame);
+        }
+        document.getElementById('copyApiUrlBtn')?.addEventListener('click', copyApiUrl);
+        document.getElementById('appId')?.addEventListener('input', updateApiUrlByAppid);
+
+        // ========== 拖拽上传 ==========
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        // 阻止页面默认行为
+        document.body.addEventListener('dragover', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+        document.body.addEventListener('drop', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        // 上传区域拖拽高亮
+        uploadArea.addEventListener('dragover', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadArea.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadArea.classList.remove('dragover');
+        });
+
+        // 拖拽释放
+        uploadArea.addEventListener('drop', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadArea.classList.remove('dragover');
+
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                uploadFile(files[0]);
+            }
+        });
+
+        // 点击上传
+        uploadArea.addEventListener('click', function () {
+            fileInput.click();
+        });
+        fileInput.addEventListener('change', function (e) {
+            if (e.target.files && e.target.files[0]) {
+                uploadFile(e.target.files[0]);
+            }
+            fileInput.value = '';
+        });
+
+        // 删除单条记录
+        function deleteRecord(recordId) {
+            if (!confirm('确定要删除这条记录吗？')) return;
+            fetch(`/api/apk_uploads/${recordId}`, { method: 'DELETE' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('删除成功');
+                        loadHistory(currentPage);
+                    } else {
+                        showToast(data.message, 'error');
+                    }
+                })
+                .catch(error => showToast('删除失败', 'error'));
+        }
+
+        function clearAllRecords() {
+            fetch('/api/apk_uploads/clear_all', { method: 'DELETE' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast(data.message);
+                        clearAllModal.hide();
+                        loadHistory(1);
+                        document.getElementById('resultArea').classList.add('d-none');
+                    } else {
+                        showToast(data.message, 'error');
+                    }
+                })
+                .catch(error => showToast('清空失败', 'error'));
+        }
+
+        function exitBatchMode() {
+            batchMode = false;
+            selectedRecords.clear();
+            document.getElementById('batchActions').style.display = 'none';
+            const clearAllBtn = document.getElementById('clearAllBtn');
+            if (clearAllBtn) clearAllBtn.style.display = 'inline-block';
+            const batchDeleteBtn = document.getElementById('batchDeleteBtn');
+            if (batchDeleteBtn) batchDeleteBtn.style.display = 'inline-block';
+            loadHistory(currentPage);
+        }
+
+        function enterBatchMode() {
+            batchMode = true;
+            selectedRecords.clear();
+            document.getElementById('batchActions').style.display = 'flex';
+            const clearAllBtn = document.getElementById('clearAllBtn');
+            if (clearAllBtn) clearAllBtn.style.display = 'none';
+            const batchDeleteBtn = document.getElementById('batchDeleteBtn');
+            if (batchDeleteBtn) batchDeleteBtn.style.display = 'none';
+            updateSelectedCount();
+            loadHistory(currentPage);
+        }
+
+        function batchDeleteRecords() {
+            const ids = Array.from(selectedRecords);
+            if (ids.length === 0) {
+                showToast('请选择要删除的记录', 'warning');
+                return;
+            }
+            if (!confirm(`确定要删除选中的 ${ids.length} 条记录吗？`)) return;
+            fetch('/api/apk_uploads/batch_delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids: ids })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast(data.message);
+                        exitBatchMode();
+                        loadHistory(currentPage);
+                    } else {
+                        showToast(data.message, 'error');
+                    }
+                })
+                .catch(error => showToast('批量删除失败', 'error'));
+        }
+
+        function updateSelectedCount() {
+            document.getElementById('selectedCount').textContent = `已选择 ${selectedRecords.size} 项`;
+        }
+
+        function toggleRecordSelect(recordId, checked) {
+            if (checked) selectedRecords.add(recordId);
+            else selectedRecords.delete(recordId);
+            updateSelectedCount();
+        }
+
+        function toggleSelectAll(selectAllCheckbox) {
+            const checkboxes = document.querySelectorAll('.record-checkbox');
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = selectAllCheckbox.checked;
+                const recordId = parseInt(checkbox.dataset.id);
+                if (selectAllCheckbox.checked) selectedRecords.add(recordId);
+                else selectedRecords.delete(recordId);
+            });
+            updateSelectedCount();
+        }
+
+        function loadHistory(page = 1) {
+            const historyList = document.getElementById('historyList');
+            const loadingHistory = document.getElementById('loadingHistory');
+            loadingHistory.classList.remove('d-none');
+            historyList.innerHTML = '';
+            fetch(`/api/apk_uploads?page=${page}&per_page=${perPage}`)
+                .then(response => response.json())
+                .then(data => {
+                    loadingHistory.classList.add('d-none');
+                    if (data.success && data.data.length > 0) {
+                        let tableHtml = `<div class="table-responsive"><table class="table table-hover history-table"><thead><tr>`;
+                        if (batchMode) tableHtml += `<th class="checkbox-cell"><input type="checkbox" id="selectAllCheckbox" class="form-check-input"></th>`;
+                        tableHtml += `<th>序号</th><th>文件名</th><th>文件大小</th><th>提取的AppID</th><th>状态</th><th>上传时间</th><th>操作</th></tr></thead><tbody>`;
+                        data.data.forEach((item, index) => {
+                            const startIndex = (data.pagination.page - 1) * perPage;
+                            tableHtml += `<tr>`;
+                            if (batchMode) tableHtml += `<td class="checkbox-cell"><input type="checkbox" class="form-check-input record-checkbox" data-id="${item.id}"></td>`;
+                            tableHtml += `
+                                <td>${startIndex + index + 1}</td>
+                                <td>${item.filename}</td>
+                                <td>${formatFileSize(item.file_size)}</td>
+                                <td class="appid-badge">${item.extracted_appids.map(appid => `<span class="badge bg-info me-1 mb-1">${appid}</span>`).join('') || '<span class="text-muted">无</span>'}</td>
+                                <td><span class="badge ${item.status === 'completed' ? 'bg-success' : 'bg-warning'}">${item.status === 'completed' ? '已完成' : '未找到AppID'}</span></td>
+                                <td>${formatDateTime(item.created_time)}</td>
+                                <td>${!batchMode ? `<button class="btn btn-sm btn-outline-primary view-detail me-1" data-appids='${JSON.stringify(item.extracted_appids)}'><i class="bi bi-eye"></i></button><button class="btn btn-sm btn-outline-danger delete-record" data-id="${item.id}"><i class="bi bi-trash"></i></button>` : ''}</td>
+                            </tr>`;
+                        });
+                        tableHtml += `</tbody>}</div>`;
+                        historyList.innerHTML = tableHtml;
+                        if (!batchMode) {
+                            document.querySelectorAll('.view-detail').forEach(btn => {
+                                btn.addEventListener('click', () => {
+                                    const appids = JSON.parse(btn.dataset.appids);
+                                    if (appids.length > 0) {
+                                        displayResults({
+                                            appids: appids,
+                                            auth_urls: [],
+                                            count: appids.length
+                                        });
+                                    } else {
+                                        showToast('该文件未提取到AppID', 'warning');
+                                    }
+                                });
+                            });
+                            document.querySelectorAll('.delete-record').forEach(btn => {
+                                btn.addEventListener('click', () => deleteRecord(btn.dataset.id));
+                            });
+                        } else {
+                            document.querySelectorAll('.record-checkbox').forEach(checkbox => {
+                                checkbox.addEventListener('change', function () {
+                                    toggleRecordSelect(parseInt(this.dataset.id), this.checked);
+                                });
+                            });
+                            const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+                            if (selectAllCheckbox) selectAllCheckbox.addEventListener('change', function () { toggleSelectAll(this); });
+                        }
+                        updatePagination(data.pagination);
+                    } else {
+                        historyList.innerHTML = '<div class="text-center py-4 text-muted">暂无历史记录</div>';
+                    }
+                })
+                .catch(error => {
+                    loadingHistory.classList.add('d-none');
+                    historyList.innerHTML = '<div class="alert alert-danger">加载历史记录失败</div>';
+                });
+        }
+
+        function updatePagination(pagination) {
+            currentPage = pagination.page;
+            totalPages = pagination.pages;
+            const container = document.getElementById('paginationContainer');
+            if (totalPages <= 1) { container.innerHTML = ''; return; }
+            let html = '<nav><ul class="pagination justify-content-center">';
+            if (currentPage > 1) html += `<li class="page-item"><a class="page-link" href="#" data-page="${currentPage - 1}">上一页</a></li>`;
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === currentPage) html += `<li class="page-item active"><span class="page-link">${i}</span></li>`;
+                else if (Math.abs(i - currentPage) <= 2 || i === 1 || i === totalPages) html += `<li class="page-item"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`;
+                else if (Math.abs(i - currentPage) === 3) html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+            }
+            if (currentPage < totalPages) html += `<li class="page-item"><a class="page-link" href="#" data-page="${currentPage + 1}">下一页</a></li>`;
+            html += '</ul></nav>';
+            container.innerHTML = html;
+            container.querySelectorAll('.page-link[data-page]').forEach(link => {
+                link.addEventListener('click', (e) => { e.preventDefault(); loadHistory(parseInt(link.dataset.page)); });
+            });
+        }
+
+        // 其他按钮事件
+        document.getElementById('refreshHistoryBtn')?.addEventListener('click', () => loadHistory());
+        document.getElementById('confirmClearAllBtn')?.addEventListener('click', clearAllRecords);
+        document.getElementById('batchDeleteBtn')?.addEventListener('click', enterBatchMode);
+        document.getElementById('cancelBatchBtn')?.addEventListener('click', exitBatchMode);
+        document.getElementById('confirmBatchDeleteBtn')?.addEventListener('click', batchDeleteRecords);
+        document.getElementById('clearAllBtn')?.addEventListener('click', () => {
+            fetch('/api/apk_uploads?page=1&per_page=1').then(r => r.json()).then(data => {
+                if (data.success && data.pagination.total > 0) {
+                    document.getElementById('clearCountInfo').innerHTML = `将清空全部 ${data.pagination.total} 条记录`;
+                    clearAllModal.show();
+                } else showToast('没有记录可清空', 'warning');
+            }).catch(() => { document.getElementById('clearCountInfo').innerHTML = '将清空所有历史记录'; clearAllModal.show(); });
+        });
+
+        loadHistory();
+    </script>
+</body>
+
+</html>

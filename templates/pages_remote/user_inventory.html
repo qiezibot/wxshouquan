@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户库存 - 微信授权平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <!-- 引入二维码生成库 -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #6c5ce7;
+            --secondary-color: #5649c0;
+            --light-bg: #f8f9fa;
+            --border-color: #dee2e6;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light-bg);
+        }
+
+        .container-fluid {
+            padding: 20px;
+        }
+
+        .card {
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            border: none;
+        }
+
+        .card-title {
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+
+        .table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .table-hover tbody tr:hover {
+            background-color: rgba(108, 92, 231, 0.05);
+        }
+
+        .game-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            object-fit: cover;
+        }
+
+        .default-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6c757d;
+        }
+
+        .long-text {
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .long-text:hover {
+            white-space: normal;
+            overflow: visible;
+            position: relative;
+            z-index: 100;
+            background-color: white;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            padding: 5px;
+            border-radius: 4px;
+        }
+
+        .search-box {
+            max-width: 300px;
+        }
+
+        .pagination-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            transition: transform 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .btn-outline-primary {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .btn-outline-primary:hover {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .badge-used {
+            background-color: #28a745;
+        }
+
+        .badge-unused {
+            background-color: #6c757d;
+        }
+
+        .loading-spinner {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+        }
+
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        .toast {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border: none;
+            min-width: 300px;
+        }
+
+        .toast-success {
+            border-left: 4px solid #28a745;
+        }
+
+        .toast-error {
+            border-left: 4px solid #dc3545;
+        }
+
+        .toast-warning {
+            border-left: 4px solid #ffc107;
+        }
+
+        .toast-info {
+            border-left: 4px solid #17a2b8;
+        }
+
+        /* 二维码模态框样式 */
+        .qrcode-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        #qrcodeCanvas {
+            margin-bottom: 15px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 10px;
+            background: white;
+        }
+
+        .qrcode-text {
+            font-family: monospace;
+            background-color: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 4px;
+            word-break: break-all;
+            max-width: 250px;
+            text-align: center;
+        }
+        .search-container {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .search-control {
+            flex: 1;
+            min-width: 180px;
+        }
+        
+        .auth-code-filter {
+            flex: 1;
+            min-width: 200px;
+        }
+        
+        .batch-delete-btn {
+            white-space: nowrap;
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 992px) {
+            .search-container {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .search-control, .auth-code-filter {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="toast-container" id="toastContainer"></div>
+    <div class="container-fluid">
+
+        <!-- 统计卡片 -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card stat-card text-center mb-4">
+                    <div class="card-body">
+                        <i class="bi bi-check-circle fs-1 text-success"></i>
+                        <h3 class="mt-2" id="unusedCount">0</h3>
+                        <p class="text-muted">未使用</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card stat-card text-center mb-4">
+                    <div class="card-body">
+                        <i class="bi bi-x-circle fs-1 text-danger"></i>
+                        <h3 class="mt-2" id="usedCount">0</h3>
+                        <p class="text-muted">已使用</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="card-title mb-0">授权记录</h5>
+                    <div class="search-container">
+                        <!-- 对接码筛选下拉框 -->
+                        <div class="auth-code-filter">
+                            <select class="form-select" id="authCodeFilter">
+                                <option value="">全部对接码</option>
+                                <!-- 将通过JavaScript动态加载 -->
+                            </select>
+                        </div>
+                        
+                        <!-- 搜索框 -->
+                        <div class="input-group search-control">
+                            <input type="text" id="searchInput" class="form-control" placeholder="搜索对接码...">
+                            <button class="btn btn-outline-secondary" type="button" id="searchButton">
+                                <i class="bi bi-search"></i>
+                            </button>
+                        </div>
+                        
+                        <!-- 批量删除按钮 -->
+                        <button class="btn btn-outline-danger batch-delete-btn" type="button" id="batchDeleteBtn"
+                            title="删除当前筛选条件下的所有记录">
+                            <i class="bi bi-trash"></i> 批量删除
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>序号</th>
+                                <th>用户邮箱</th>
+                                <th>对接码</th>
+                                <th>游戏图标</th>
+                                <th>游戏名称</th>
+                                <th>AppID</th>
+                                <th>包名</th>
+                                <th>返回Code</th>
+                                <th>创建时间</th>
+                                <th>是否使用</th>
+                                <th>用户备注</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryList">
+                            <!-- 库存数据将通过JavaScript动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 加载指示器 -->
+                <div id="loadingIndicator" class="loading-spinner">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="mt-2 ms-2 text-muted">正在加载库存数据...</p>
+                </div>
+
+                <!-- 无数据提示 -->
+                <div id="noData" class="text-center py-5 d-none">
+                    <i class="bi bi-inbox display-4 text-muted"></i>
+                    <p class="mt-2 text-muted">暂无库存数据</p>
+                </div>
+
+                <!-- 分页控件 -->
+                <div class="pagination-container mt-3">
+                    <div class="text-muted" id="pageInfo">
+                        显示 0-0 条，共 0 条
+                    </div>
+                    <nav>
+                        <ul class="pagination mb-0" id="pagination">
+                            <li class="page-item disabled">
+                                <a class="page-link" href="#" id="prevPage">上一页</a>
+                            </li>
+                            <li class="page-item active">
+                                <a class="page-link" href="#">1</a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="#" id="nextPage">下一页</a>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认模态框 -->
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteModalLabel">确认删除</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    确定要删除这条记录吗？此操作不可逆。
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-danger" id="confirmDeleteBtn">删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 二维码模态框 -->
+    <div class="modal fade" id="qrcodeModal" tabindex="-1" aria-labelledby="qrcodeModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="qrcodeModalLabel">对接码二维码</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="qrcode-container">
+                        <canvas id="qrcodeCanvas"></canvas>
+                        <div class="qrcode-text" id="qrcodeText"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            let currentPage = 1;
+            const perPage = 10;
+            let totalPages = 1;
+            // 添加全局变量
+            let currentAuthCodeFilter = '';
+            let currentSearch = '';
+            let deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+            let qrcodeModal = new bootstrap.Modal(document.getElementById('qrcodeModal'));
+            let inventoryToDelete = null;
+            // 加载对接码筛选选项
+            function loadAuthCodeFilterOptions() {
+                fetch('/api/auth_codes?per_page=100')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            const authCodeFilter = document.getElementById('authCodeFilter');
+                            authCodeFilter.innerHTML = '<option value="">全部对接码</option>';
+
+                            data.data.forEach(authCode => {
+                                const option = document.createElement('option');
+                                option.value = authCode.auth_code;
+                                option.textContent = `${authCode.auth_code} - ${authCode.user_note || '无备注'}`;
+                                authCodeFilter.appendChild(option);
+                            });
+
+                            // 设置筛选事件
+                            authCodeFilter.addEventListener('change', function () {
+                                currentAuthCodeFilter = this.value;
+                                loadInventory(1, currentSearch, currentAuthCodeFilter);
+                            });
+                        }
+                    })
+                    .catch(error => {
+                        console.error('加载对接码筛选选项失败:', error);
+                    });
+            }
+            // 添加对接码筛选事件
+            document.getElementById('authCodeFilter').addEventListener('change', function () {
+                currentAuthCodeFilter = this.value;
+                loadInventory(1, currentSearch, currentAuthCodeFilter);
+            });
+
+
+            // 批量删除按钮事件
+            document.getElementById('batchDeleteBtn').addEventListener('click', function () {
+                if (!confirm('确定要删除当前筛选条件下的所有记录吗？此操作不可恢复！')) {
+                    return;
+                }
+
+                // 构建删除参数
+                const params = new URLSearchParams();
+                if (currentSearch) {
+                    params.append('search', currentSearch);
+                }
+                if (currentAuthCodeFilter) {
+                    params.append('auth_code', currentAuthCodeFilter);
+                }
+
+                fetch(`/api/user_inventory/batch?${params.toString()}`, {
+                    method: 'DELETE'
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            showToast(`已成功删除 ${data.deleted_count} 条记录`);
+                            loadInventory(currentPage, currentSearch, currentAuthCodeFilter);
+                        } else {
+                            showToast('批量删除失败: ' + data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('批量删除失败:', error);
+                        showToast('批量删除失败', 'error');
+                    });
+            });
+
+            // 加载库存数据
+            function loadInventory(page = 1, search = '', authCodeFilter = '') {
+                document.getElementById('loadingIndicator').classList.remove('d-none');
+                document.getElementById('noData').classList.add('d-none');
+                document.getElementById('inventoryList').innerHTML = '';
+
+                let url = `/api/user_inventory?page=${page}&per_page=${perPage}&search=${encodeURIComponent(search)}`;
+                if (authCodeFilter) {
+                    url += `&auth_code=${encodeURIComponent(authCodeFilter)}`;
+                }
+
+                fetch(url)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('网络响应不正常');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        document.getElementById('loadingIndicator').classList.add('d-none');
+
+                        if (data.success) {
+                            renderInventory(data.data);
+                            updatePagination(data.pagination);
+                            updateStats(data.data); // 更新统计信息
+                        } else {
+                            showError('加载库存数据失败: ' + (data.message || '未知错误'));
+                        }
+                    })
+                    .catch(error => {
+                        document.getElementById('loadingIndicator').classList.add('d-none');
+                        console.error('Error:', error);
+                        showError('加载库存数据时发生错误: ' + error.message);
+                    });
+            }
+
+            // 更新统计信息
+            function updateStats(inventory) {
+                let unusedCount = 0;
+                let usedCount = 0;
+
+                inventory.forEach(item => {
+                    if (item.is_used) {
+                        usedCount++;
+                    } else {
+                        unusedCount++;
+                    }
+                });
+
+                // 更新统计卡片
+                document.getElementById('unusedCount').textContent = unusedCount;
+                document.getElementById('usedCount').textContent = usedCount;
+            }
+
+            // 渲染库存列表
+            function renderInventory(inventory) {
+                const inventoryList = document.getElementById('inventoryList');
+                inventoryList.innerHTML = '';
+
+                if (inventory.length === 0) {
+                    document.getElementById('noData').classList.remove('d-none');
+                    return;
+                }
+
+                inventory.forEach((item, index) => {
+                    const startIndex = (currentPage - 1) * perPage;
+                    const row = document.createElement('tr');
+
+                    row.innerHTML = `
+                        <td>${startIndex + index + 1}</td>
+                        <td>${item.user_email}</td>
+                        <td><code>${item.auth_code}</code></td>
+                        <td>
+                            ${item.game_icon ?
+                            `<img src="${item.game_icon}" class="game-icon" alt="${item.game_name}" 
+                                    onerror="handleImageError(this, '${item.game_icon}')">` :
+                            `<div class="default-icon">
+                                    <i class="bi bi-controller"></i>
+                                </div>`
+                        }
+                        </td>
+                        <td>${item.game_name}</td>
+                        <td><code>${item.appid}</code></td>
+                        <td><code>${item.package_name}</code></td>
+                        <td class="long-text" title="${item.return_code}">${item.return_code}</td>
+                        <td>${formatDate(item.created_time)}</td>
+                        <td>
+                            <span class="badge ${item.is_used ? 'bg-success' : 'bg-secondary'}">
+                                ${item.is_used ? '已使用' : '未使用'}
+                            </span>
+                        </td>
+                        <td>${item.user_note || '无'}</td>
+                        <td>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button class="btn btn-outline-primary qrcode-btn" data-code="${item.auth_code}" title="显示二维码">
+                                    <i class="bi bi-qr-code"></i>
+                                </button>
+                                <button class="btn btn-outline-danger delete-btn" data-id="${item.id}" title="删除">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+
+                    inventoryList.appendChild(row);
+                });
+
+                // 添加删除事件
+                document.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.addEventListener('click', function () {
+                        const inventoryId = this.getAttribute('data-id');
+                        confirmDelete(inventoryId);
+                    });
+                });
+
+                // 添加二维码事件
+                document.querySelectorAll('.qrcode-btn').forEach(btn => {
+                    btn.addEventListener('click', function () {
+                        const authCode = this.getAttribute('data-code');
+                        showQRCode(authCode);
+                    });
+                });
+            }
+
+            // 显示二维码
+            function showQRCode(authCode) {
+                const canvas = document.getElementById('qrcodeCanvas');
+                const textElement = document.getElementById('qrcodeText');
+
+                // 清空之前的二维码
+                canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+
+                // 生成二维码
+                QRCode.toCanvas(canvas, authCode, {
+                    width: 200,
+                    margin: 1,
+                    color: {
+                        dark: '#000000',
+                        light: '#ffffff'
+                    }
+                }, function (error) {
+                    if (error) {
+                        console.error('生成二维码失败:', error);
+                        showError('生成二维码失败');
+                    }
+                });
+
+                // 显示对接码文本
+                textElement.textContent = authCode;
+
+                // 显示模态框
+                qrcodeModal.show();
+            }
+
+            // 确认删除
+            function confirmDelete(inventoryId) {
+                inventoryToDelete = inventoryId;
+                deleteModal.show();
+            }
+
+            // 删除库存记录
+            function deleteInventory() {
+                if (!inventoryToDelete) return;
+
+                fetch(`/api/user_inventory/${inventoryToDelete}`, {
+                    method: 'DELETE'
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            deleteModal.hide();
+                            loadInventory(currentPage, currentSearch, currentAuthCodeFilter); // 添加 authCodeFilter 参数
+                            showSuccess('删除成功');
+                        } else {
+                            showError(data.message || '删除失败');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        showError('删除时发生错误');
+                    });
+            }
+            // 显示吐司通知
+            function showToast(message, type = 'success') {
+                const toastContainer = document.getElementById('toastContainer');
+                const toastId = 'toast-' + Date.now();
+
+                const toastHtml = `
+        <div id="${toastId}" class="toast toast-${type}" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <i class="bi ${type === 'success' ? 'bi-check-circle text-success' : type === 'error' ? 'bi-exclamation-circle text-danger' : type === 'warning' ? 'bi-exclamation-triangle text-warning' : 'bi-info-circle text-primary'} me-2"></i>
+                <strong class="me-auto">${type === 'success' ? '成功' : type === 'error' ? '错误' : type === 'warning' ? '警告' : '信息'}</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body">
+                ${message}
+            </div>
+        </div>
+    `;
+
+                toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+
+                const toastElement = document.getElementById(toastId);
+                const toast = new bootstrap.Toast(toastElement, {
+                    autohide: true,
+                    delay: 3000
+                });
+
+                toast.show();
+
+                // 移除隐藏的吐司
+                toastElement.addEventListener('hidden.bs.toast', function () {
+                    toastElement.remove();
+                });
+            }
+            // 更新分页控件
+            function updatePagination(pagination) {
+                currentPage = pagination.page;
+                totalPages = pagination.pages;
+
+                // 更新页面信息
+                const start = (currentPage - 1) * perPage + 1;
+                const end = Math.min(currentPage * perPage, pagination.total);
+                document.getElementById('pageInfo').textContent =
+                    `显示 ${start}-${end} 条，共 ${pagination.total} 条`;
+
+                // 更新分页按钮状态
+                document.getElementById('prevPage').parentElement.classList.toggle('disabled', currentPage === 1);
+                document.getElementById('nextPage').parentElement.classList.toggle('disabled', currentPage === totalPages);
+
+                // 生成页码按钮
+                const paginationElement = document.getElementById('pagination');
+                const prevPageItem = paginationElement.firstElementChild;
+                const nextPageItem = paginationElement.lastElementChild;
+
+                // 清除中间的页码按钮
+                while (paginationElement.children.length > 2) {
+                    paginationElement.removeChild(paginationElement.children[1]);
+                }
+
+                // 添加页码按钮
+                const startPage = Math.max(1, currentPage - 2);
+                const endPage = Math.min(totalPages, startPage + 4);
+
+                for (let i = startPage; i <= endPage; i++) {
+                    const pageItem = document.createElement('li');
+                    pageItem.className = `page-item ${i === currentPage ? 'active' : ''}`;
+
+                    const pageLink = document.createElement('a');
+                    pageLink.className = 'page-link';
+                    pageLink.href = '#';
+                    pageLink.textContent = i;
+                    pageLink.onclick = function (e) {
+                        e.preventDefault();
+                        loadInventory(i, currentSearch, currentAuthCodeFilter); // 添加 authCodeFilter 参数
+                    };
+
+                    pageItem.appendChild(pageLink);
+                    paginationElement.insertBefore(pageItem, nextPageItem);
+                }
+            }
+            // 格式化日期
+            function formatDate(dateString) {
+                const date = new Date(dateString);
+                return date.toLocaleDateString('zh-CN') + ' ' + date.toLocaleTimeString('zh-CN', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            }
+
+            // 显示错误信息
+            function showError(message) {
+                // 使用Bootstrap的Toast或Alert显示错误信息
+                const alertDiv = document.createElement('div');
+                alertDiv.className = 'alert alert-danger alert-dismissible fade show';
+                alertDiv.innerHTML = `
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                `;
+
+                document.querySelector('.container-fluid').prepend(alertDiv);
+
+                // 5秒后自动消失
+                setTimeout(() => {
+                    if (alertDiv.parentNode) {
+                        alertDiv.classList.remove('show');
+                        setTimeout(() => alertDiv.remove(), 150);
+                    }
+                }, 5000);
+            }
+
+            // 显示成功信息
+            function showSuccess(message) {
+                const alertDiv = document.createElement('div');
+                alertDiv.className = 'alert alert-success alert-dismissible fade show';
+                alertDiv.innerHTML = `
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                `;
+
+                document.querySelector('.container-fluid').prepend(alertDiv);
+
+                // 3秒后自动消失
+                setTimeout(() => {
+                    if (alertDiv.parentNode) {
+                        alertDiv.classList.remove('show');
+                        setTimeout(() => alertDiv.remove(), 150);
+                    }
+                }, 3000);
+            }
+
+            // 搜索按钮事件
+            document.getElementById('searchButton').addEventListener('click', function () {
+                currentSearch = document.getElementById('searchInput').value;
+                loadInventory(1, currentSearch, currentAuthCodeFilter);
+            });
+
+            // 修改搜索框回车事件
+            document.getElementById('searchInput').addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') {
+                    currentSearch = this.value;
+                    loadInventory(1, currentSearch, currentAuthCodeFilter);
+                }
+            });
+
+            // 修改分页按钮事件
+            document.getElementById('prevPage').addEventListener('click', function (e) {
+                e.preventDefault();
+                if (currentPage > 1) {
+                    loadInventory(currentPage - 1, currentSearch, currentAuthCodeFilter);
+                }
+            });
+            document.getElementById('nextPage').addEventListener('click', function (e) {
+                e.preventDefault();
+                if (currentPage < totalPages) {
+                    loadInventory(currentPage + 1, currentSearch, currentAuthCodeFilter);
+                }
+            });
+
+
+
+            // 确认删除按钮事件
+            document.getElementById('confirmDeleteBtn').addEventListener('click', deleteInventory);
+            loadAuthCodeFilterOptions();
+            // 初始加载
+            loadInventory();
+        });
+
+        // 全局函数，供onerror调用
+        window.handleImageError = function (img, originalUrl) {
+            // 先标记为加载中
+            img.classList.add('loading-icon');
+
+            // 使用代理服务获取图片
+            fetch(`/proxy_image?url=${encodeURIComponent(originalUrl)}`)
+                .then(response => {
+                    if (response.ok) {
+                        return response.blob();
+                    }
+                    throw new Error('Network response was not ok.');
+                })
+                .then(blob => {
+                    const url = URL.createObjectURL(blob);
+                    img.src = url;
+                    img.classList.remove('loading-icon');
+                })
+                .catch(error => {
+                    console.error('代理获取图片失败:', error);
+                    // 如果代理也失败，显示默认图标
+                    img.style.display = 'none';
+                    const parent = img.parentNode;
+                    const fallback = document.createElement('div');
+                    fallback.className = 'default-icon';
+                    fallback.innerHTML = '<i class="bi bi-controller"></i>';
+                    parent.appendChild(fallback);
+                });
+        };
+    </script>
+</body>
+
+</html>

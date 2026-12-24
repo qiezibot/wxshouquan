@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>授权记录</title>
+    <style>
+        body { font-family: -apple-system, sans-serif; margin: 0; padding: 16px; background: #f5f5f5; }
+        h2 { margin: 0 0 16px 0; font-size: 20px; }
+        .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .game { font-weight: 600; font-size: 16px; }
+        .time { color: #999; font-size: 13px; margin-top: 6px; }
+        .code { color: #666; font-size: 12px; margin-top: 4px; word-break: break-all; }
+        .empty { text-align: center; margin-top: 60px; color: #999; }
+    </style>
+</head>
+<body>
+    <h2>授权记录</h2>
+    {% if items %}
+        {% for i in items %}
+        <div class="card">
+            <div class="game">{{ i.game_name or '未知游戏' }}</div>
+            <div class="time">使用时间：{{ i.created_at.strftime('%Y-%m-%d %H:%M:%S') if i.created_at else '未知' }}</div>
+            <div class="code">{% if i.return_code and i.return_code|length > 50 %}{{ i.return_code[:50] }}...{% else %}{{ i.return_code or '' }}{% endif %}</div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="empty">暂无授权记录</div>
+    {% endif %}
+</body>
+</html>

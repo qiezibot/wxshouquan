@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>控制台 - 微信授权平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --sidebar-width: 250px;
+            --header-height: 60px;
+            --primary-color: #6c5ce7;
+            --secondary-color: #5649c0;
+            --light-bg: #f8f9fa;
+            --border-color: #dee2e6;
+            --warning-color: #ffc107;
+            --danger-color: #dc3545;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light-bg);
+        }
+
+        #sidebar {
+            position: fixed;
+            width: var(--sidebar-width);
+            height: 100vh;
+            background: white;
+            border-right: 1px solid var(--border-color);
+            padding-top: 20px;
+            overflow-y: auto;
+            z-index: 1000;
+            transition: all 0.3s;
+        }
+
+        #header {
+            position: fixed;
+            top: 0;
+            left: var(--sidebar-width);
+            right: 0;
+            height: var(--header-height);
+            background: white;
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 900;
+        }
+
+        #content {
+            margin-left: var(--sidebar-width);
+            margin-top: var(--header-height);
+            padding: 20px;
+            min-height: calc(100vh - var(--header-height));
+        }
+
+        .sidebar-brand {
+            padding: 15px 20px;
+            font-weight: bold;
+            color: var(--primary-color);
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 15px;
+        }
+
+        .nav-item {
+            margin-bottom: 5px;
+        }
+
+        .nav-link {
+            color: #495057;
+            padding: 10px 15px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            transition: all 0.2s;
+        }
+
+        .nav-link:hover,
+        .nav-link.active {
+            background-color: rgba(108, 92, 231, 0.1);
+            color: var(--primary-color);
+        }
+
+        .nav-link i {
+            margin-right: 10px;
+            width: 20px;
+            text-align: center;
+        }
+
+        .user-info {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            margin-right: 20px;
+        }
+
+        .user-email {
+            font-weight: bold;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .expiry-time {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .expiry-warning {
+            color: var(--warning-color);
+            font-weight: bold;
+        }
+
+        .expiry-danger {
+            color: var(--danger-color);
+            font-weight: bold;
+        }
+
+        .content-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .iframe-container {
+            width: 100%;
+            height: calc(100vh - var(--header-height) - 40px);
+            border: none;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        /* 在现有的样式后面添加 */
+        #dashboard-content {
+            display: none;
+            /* 默认隐藏，由JavaScript控制显示 */
+        }
+
+        #iframe-container {
+            display: none;
+            /* 默认隐藏，由JavaScript控制显示 */
+        }
+
+        /* 添加头像图片样式 */
+        .auth-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-right: 10px;
+        }
+
+        .loading-icon {
+            filter: blur(3px);
+            opacity: 0.7;
+        }
+
+        .default-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background-color: #f0f0f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 10px;
+        }
+
+        .default-icon i {
+            font-size: 24px;
+            color: #999;
+        }
+
+        .game-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            object-fit: cover;
+            margin-bottom: 15px;
+        }
+
+        @media (max-width: 768px) {
+            #sidebar {
+                width: 70px;
+                overflow: visible;
+            }
+
+            #sidebar .nav-text {
+                display: none;
+            }
+
+            #header,
+            #content {
+                margin-left: 70px;
+            }
+
+            .sidebar-brand span {
+                display: none;
+            }
+
+            .user-info {
+                align-items: flex-start;
+            }
+        }
+
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        .toast {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border: none;
+            min-width: 300px;
+        }
+
+        .toast-success {
+            border-left: 4px solid #28a745;
+        }
+
+        .toast-error {
+            border-left: 4px solid #dc3545;
+        }
+
+        .toast-warning {
+            border-left: 4px solid #ffc107;
+        }
+
+        .toast-info {
+            border-left: 4px solid #17a2b8;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="toast-container" id="toastContainer"></div>
+    <!-- 侧边栏 -->
+    <div id="sidebar">
+        <div class="sidebar-brand">
+            <i class="bi bi-wechat"></i> <span>微信授权平台</span>
+        </div>
+        <ul class="nav flex-column">
+            <li class="nav-item">
+                <a class="nav-link active" href="#" data-page="dashboard">
+                    <i class="bi bi-house-door"></i> <span class="nav-text">首页</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" data-page="extract_appid">
+                    <i class="bi bi-file-earmark-zip"></i> <span class="nav-text">提取AppID</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" data-page="submit_game">
+                    <i class="bi bi-cloud-upload"></i> <span class="nav-text">用户提交游戏</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" data-page="public_games">
+                    <i class="bi bi-controller"></i> <span class="nav-text">公有游戏列表</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" data-page="private_games">
+                    <i class="bi bi-controller"></i> <span class="nav-text">私有游戏列表</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" data-page="auth_codes">
+                    <i class="bi bi-key"></i> <span class="nav-text">对接码管理</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" data-page="user_inventory">
+                    <i class="bi bi-bag"></i> <span class="nav-text">用户库存</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/logout">
+                    <i class="bi bi-box-arrow-right"></i> <span class="nav-text">退出登录</span>
+                </a>
+            </li>
+
+            
+        </ul>
+
+    </div>
+
+
+    <!-- 顶部栏 -->
+    <div id="header">
+        <h4 id="page-title">首页</h4>
+        <div class="user-info">
+            <span class="user-email">l202200@email.cn</span>
+            <span class="card-key" id="card-key" style="display: none;">卡密: 加载中...</span>
+            <span class="expiry-time" id="expiry-time">加载中...</span>
+        </div>
+    </div>
+
+    <!-- 内容区域 -->
+    <div id="content">
+        <div class="content-card">
+            <div id="dashboard-content">
+                <!-- 这里替换为 wechat_auth.html 的内容 -->
+                <h2 class="text-center mb-4">微信授权登录</h2>
+
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">选择游戏</h5>
+
+                        <!-- 游戏对接码下拉框 -->
+                        <div class="mb-3">
+                            <label class="form-label">游戏对接码</label>
+                            <select id="authCodeSpinner" class="form-select">
+                                <option value="" selected disabled>请选择对接码</option>
+                                <!-- 将通过JavaScript动态加载 -->
+                            </select>
+                        </div>
+
+                        <!-- 私有游戏名称下拉框 -->
+                        <div class="mb-3">
+                            <label class="form-label">私有游戏</label>
+                            <select id="privateGameSpinner" class="form-select">
+                                <option value="" selected disabled>请选择游戏</option>
+                                <!-- 将通过JavaScript动态加载 -->
+                            </select>
+                        </div>
+
+                        <button id="refreshButton" class="btn btn-primary w-100">打开微信授权页面</button>
+                    </div>
+                </div>
+
+                <div id="webViewContainer" class="d-none mt-3">
+                    <iframe id="webView" src="about:blank" class="w-100"
+                        style="height: 500px; border: 1px solid #ddd; border-radius: 8px;"></iframe>
+                </div>
+
+                <div class="card mt-3">
+                    <div class="card-body">
+                        <h5 class="card-title">授权状态</h5>
+                        <p id="statusText">请选择游戏并打开授权页面</p>
+                        <div id="successContent" class="d-none">
+                            <div class="alert alert-success">
+                                <strong>授权成功！</strong>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label"><strong>授权链接:</strong></label>
+                                <div class="input-group">
+                                    <input type="text" id="authUrl" class="form-control" readonly>
+                                    <button class="btn btn-outline-secondary" type="button" id="copyButton">
+                                        <i class="bi bi-clipboard"></i> 复制
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label"><strong>提取的Code:</strong></label>
+                                <input type="text" id="extractedCode" class="form-control" readonly>
+                            </div>
+                        </div>
+                        <div id="progressBar" class="spinner-border d-none" role="status">
+                            <span class="visually-hidden">加载中...</span>
+                        </div>
+                        <div id="pollingInfo" class="mt-2 small text-muted d-none">
+                            轮询中... <span id="pollCount">0</span> 次尝试
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="iframe-container" class="iframe-container"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const navLinks = document.querySelectorAll('.nav-link[data-page]');
+            const pageTitle = document.getElementById('page-title');
+            const dashboardContent = document.getElementById('dashboard-content');
+            const iframeContainer = document.getElementById('iframe-container');
+    
+            // 获取DOM元素
+            const webView = document.getElementById('webView');
+            const webViewContainer = document.getElementById('webViewContainer');
+            const statusText = document.getElementById('statusText');
+            const progressBar = document.getElementById('progressBar');
+            const copyButton = document.getElementById('copyButton');
+    
+            // 声明全局变量
+            let currentUuid = null;
+            let pollInterval = null;
+            let pollCount = 0;
+            let expiryCheckInterval = null;
+            let expiryTime = null;
+    
+            // 恢复下拉框选择状态
+            const savedAuthCode = localStorage.getItem('selectedAuthCode');
+            const savedPrivateGame = localStorage.getItem('selectedPrivateGame');
+            
+            function setSelectValue(selectId, value) {
+                const select = document.getElementById(selectId);
+                if (select && value) {
+                    const checkOption = setInterval(() => {
+                        if (select.options.length > 1) {
+                            select.value = value;
+                            clearInterval(checkOption);
+                        }
+                    }, 100);
+                }
+            }
+    
+            // 在页面加载时设置下拉框值
+            if (savedAuthCode) {
+                setSelectValue('authCodeSpinner', savedAuthCode);
+            }
+            if (savedPrivateGame) {
+                setSelectValue('privateGameSpinner', savedPrivateGame);
+            }
+    
+            // 保存下拉框选择状态
+            if (document.getElementById('authCodeSpinner')) {
+                document.getElementById('authCodeSpinner').addEventListener('change', function () {
+                    localStorage.setItem('selectedAuthCode', this.value);
+                });
+            }
+            if (document.getElementById('privateGameSpinner')) {
+                document.getElementById('privateGameSpinner').addEventListener('change', function () {
+                    localStorage.setItem('selectedPrivateGame', this.value);
+                });
+            }
+    
+            // 从localStorage获取保存的页面
+            const savedPage = localStorage.getItem('currentPage') || 'dashboard';
+    
+            // 定义函数
+            function resetAuthPage() {
+                console.log('重置授权页面状态...');
+                
+                // 隐藏成功内容
+                const successContent = document.getElementById('successContent');
+                if (successContent) {
+                    successContent.classList.add('d-none');
+                }
+                
+                // 隐藏webview
+                if (webViewContainer) {
+                    webViewContainer.classList.add('d-none');
+                }
+                
+                // 重置状态文本
+                if (statusText) {
+                    statusText.textContent = '请选择游戏并打开授权页面';
+                }
+                
+                // 清除iframe内容
+                if (webView) {
+                    webView.src = 'about:blank';
+                }
+                
+                // 重置轮询计数
+                pollCount = 0;
+                const pollCountElement = document.getElementById('pollCount');
+                if (pollCountElement) {
+                    pollCountElement.textContent = '0';
+                }
+                
+                const pollingInfo = document.getElementById('pollingInfo');
+                if (pollingInfo) {
+                    pollingInfo.classList.add('d-none');
+                }
+                
+                // 清除当前UUID
+                currentUuid = null;
+                
+                // 停止任何轮询
+                if (pollInterval) {
+                    clearInterval(pollInterval);
+                    pollInterval = null;
+                }
+                
+                // 进度条隐藏
+                if (progressBar) {
+                    progressBar.classList.add('d-none');
+                }
+                
+                // 移除可能添加的游戏图标
+                const existingIcon = document.querySelector('#successContent .game-icon');
+                const existingFallback = document.querySelector('#successContent .default-icon');
+                if (existingIcon) existingIcon.remove();
+                if (existingFallback) existingFallback.remove();
+            }
+    
+            function refreshDashboardPage() {
+                console.log('刷新首页界面...');
+                
+                // 重新加载对接码列表
+                loadAuthCodes();
+                
+                // 重新加载私有游戏列表
+                loadPrivateGames();
+                
+                // 重新加载卡密状态
+                loadCardStatus();
+                
+                // 重置授权页面状态
+                resetAuthPage();
+                
+                // 显示刷新提示（可选）
+                showToast('首页已刷新', 'info');
+            }
+    
+            function loadPage(page) {
+                // 更新页面标题
+                const pageTitles = {
+                    'dashboard': '首页',
+                    'extract_appid': '提取AppID',
+                    'public_games': '公有游戏列表',
+                    'private_games': '私有游戏列表',
+                    'auth_codes': '对接码管理',
+                    'user_inventory': '用户库存',
+                    'user_management': '用户管理',
+                    'game_management': '游戏管理',
+                    'market_management': '市场管理',
+                    'submit_game': '用户提交游戏'
+                };
+    
+                pageTitle.textContent = pageTitles[page] || '控制台';
+    
+                if (page === 'dashboard') {
+                    // 显示仪表板内容
+                    dashboardContent.style.display = 'block';
+                    iframeContainer.style.display = 'none';
+                    
+                    // 刷新首页界面
+                    refreshDashboardPage();
+                } else {
+                    // 隐藏仪表板内容，显示iframe
+                    dashboardContent.style.display = 'none';
+                    iframeContainer.style.display = 'block';
+    
+                    // 加载对应页面
+                    iframeContainer.innerHTML = `<iframe src="/${page}" frameborder="0" width="100%" height="100%"></iframe>`;
+                }
+            }
+    
+            // 初始化页面，加载保存的页面
+            loadPage(savedPage);
+    
+            // 处理导航点击
+            navLinks.forEach(link => {
+                if (link.getAttribute('data-page') === savedPage) {
+                    link.classList.add('active');
+                } else {
+                    link.classList.remove('active');
+                }
+            });
+    
+            // 处理导航点击
+            navLinks.forEach(link => {
+                link.addEventListener('click', function (e) {
+                    e.preventDefault();
+    
+                    // 更新活动状态
+                    navLinks.forEach(l => l.classList.remove('active'));
+                    this.classList.add('active');
+    
+                    const page = this.getAttribute('data-page');
+    
+                    // 保存当前页面到localStorage
+                    localStorage.setItem('currentPage', page);
+    
+                    loadPage(page);
+                });
+            });
+    
+            // 处理卡片中的页面链接
+            document.querySelectorAll('[data-page]').forEach(element => {
+                element.addEventListener('click', function (e) {
+                    if (this.tagName === 'A') {
+                        e.preventDefault();
+                        const page = this.getAttribute('data-page');
+    
+                        // 保存当前页面到localStorage
+                        localStorage.setItem('currentPage', page);
+    
+                        // 更新活动状态
+                        navLinks.forEach(l => {
+                            if (l.getAttribute('data-page') === page) {
+                                l.classList.add('active');
+                            } else {
+                                l.classList.remove('active');
+                            }
+                        });
+    
+                        loadPage(page);
+                    }
+                });
+            });
+    
+            // 图片加载错误处理函数
+            window.handleImageError = function (img, originalUrl) {
+                img.classList.add('loading-icon');
+                fetch(`/proxy_image?url=${encodeURIComponent(originalUrl)}`)
+                    .then(response => {
+                        if (response.ok) {
+                            return response.blob();
+                        }
+                        throw new Error('Network response was not ok.');
+                    })
+                    .then(blob => {
+                        const url = URL.createObjectURL(blob);
+                        img.src = url;
+                        img.classList.remove('loading-icon');
+                    })
+                    .catch(error => {
+                        console.error('代理获取图片失败:', error);
+                        img.style.display = 'none';
+                        const parent = img.parentNode;
+                        const fallback = document.createElement('div');
+                        fallback.className = 'default-icon';
+                        fallback.innerHTML = '<i class="bi bi-controller"></i>';
+                        parent.appendChild(fallback);
+                    });
+            };
+    
+            // 加载卡密状态和到期时间
+            function loadCardStatus() {
+                fetch('/api/card_status')
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('获取卡密状态失败');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (data.success && data.result) {
+                            const cardMatch = data.result.match(/卡密：([^\s]+)/);
+                            if (cardMatch && cardMatch[1]) {
+                                const cardKey = cardMatch[1];
+                                const cardKeyElement = document.getElementById('card-key');
+                                if (cardKeyElement) {
+                                    cardKeyElement.textContent = `卡密: ${cardKey}`;
+                                    cardKeyElement.style.display = 'block';
+                                }
+                                sessionStorage.setItem('cardKey', cardKey);
+                            }
+    
+                            const expiryMatch = data.result.match(/到期时间：([\d-:\s.]+)/);
+                            if (expiryMatch && expiryMatch[1]) {
+                                expiryTime = new Date(expiryMatch[1].replace(/\.\d+$/, ''));
+                                updateExpiryDisplay();
+                                startExpiryCheck();
+                            } else {
+                                const expiryElement = document.getElementById('expiry-time');
+                                if (expiryElement) {
+                                    expiryElement.textContent = '未获取到期时间';
+                                }
+                            }
+                        } else {
+                            const expiryElement = document.getElementById('expiry-time');
+                            if (expiryElement) {
+                                expiryElement.textContent = '未激活';
+                            }
+                        }
+                    })
+                    .catch(error => {
+                        console.error('获取卡密状态失败:', error);
+                        const expiryElement = document.getElementById('expiry-time');
+                        if (expiryElement) {
+                            expiryElement.textContent = '获取失败';
+                        }
+                    });
+            }
+    
+            // 更新到期时间显示
+            function updateExpiryDisplay() {
+                if (!expiryTime) return;
+    
+                const now = new Date();
+                const timeDiff = expiryTime - now;
+                const expiryElement = document.getElementById('expiry-time');
+    
+                if (timeDiff <= 0) {
+                    expiryElement.textContent = '卡密已到期';
+                    expiryElement.className = 'expiry-time expiry-danger';
+                    forceLogout();
+                    return;
+                }
+    
+                const days = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((timeDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
+    
+                let remainingText = '';
+                if (days > 0) {
+                    remainingText = `${days}天${hours}小时`;
+                    expiryElement.className = 'expiry-time';
+                } else if (hours > 0) {
+                    remainingText = `${hours}小时${minutes}分钟`;
+                    if (hours < 24) {
+                        expiryElement.className = 'expiry-time expiry-warning';
+                    }
+                } else {
+                    remainingText = `${minutes}分钟`;
+                    expiryElement.className = 'expiry-time expiry-danger';
+                }
+    
+                expiryElement.textContent = `到期时间: ${expiryTime.toLocaleDateString()} ${expiryTime.toLocaleTimeString()} (剩余: ${remainingText})`;
+            }
+    
+            // 启动到期检查定时器
+            function startExpiryCheck() {
+                if (expiryCheckInterval) {
+                    clearInterval(expiryCheckInterval);
+                }
+                expiryCheckInterval = setInterval(() => {
+                    updateExpiryDisplay();
+                }, 60000);
+                updateExpiryDisplay();
+            }
+    
+            // 强制退出登录
+            function forceLogout() {
+                showToast('您的卡密已到期，请续费后重新登录。', 'error');
+                localStorage.removeItem('currentPage');
+                sessionStorage.removeItem('cardKey');
+                window.location.href = '/logout';
+            }
+    
+            // 加载对接码列表
+            function loadAuthCodes() {
+                fetch('/api/auth_codes?per_page=100')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            const authCodeSpinner = document.getElementById('authCodeSpinner');
+                            if (authCodeSpinner) {
+                                authCodeSpinner.innerHTML = '<option value="" selected disabled>请选择对接码</option>';
+                                data.data.forEach(authCode => {
+                                    const option = document.createElement('option');
+                                    option.value = authCode.id;
+                                    option.textContent = `${authCode.auth_code} - ${authCode.user_note || '无备注'}`;
+                                    option.dataset.authCode = authCode.auth_code;
+                                    option.dataset.userNote = authCode.user_note;
+                                    authCodeSpinner.appendChild(option);
+                                });
+                            }
+                        }
+                    })
+                    .catch(error => {
+                        console.error('加载对接码失败:', error);
+                    });
+            }
+    
+            // 加载私有游戏列表
+            function loadPrivateGames() {
+                fetch('/api/private_games?per_page=100')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            const privateGameSpinner = document.getElementById('privateGameSpinner');
+                            if (privateGameSpinner) {
+                                privateGameSpinner.innerHTML = '<option value="" selected disabled>请选择游戏</option>';
+                                data.data.forEach(game => {
+                                    const option = document.createElement('option');
+                                    option.value = game.id;
+                                    option.textContent = game.name;
+                                    option.dataset.appid = game.appid;
+                                    option.dataset.packageName = game.package_name;
+                                    option.dataset.iconUrl = game.icon_url;
+                                    option.dataset.apiUrl = game.api_url;
+                                    privateGameSpinner.appendChild(option);
+                                });
+                            }
+                        }
+                    })
+                    .catch(error => {
+                        console.error('加载私有游戏失败:', error);
+                    });
+            }
+    
+            // 显示吐司通知
+            function showToast(message, type = 'success') {
+                const toastContainer = document.getElementById('toastContainer');
+                const toastId = 'toast-' + Date.now();
+    
+                const toastHtml = `
+                    <div id="${toastId}" class="toast toast-${type}" role="alert" aria-live="assertive" aria-atomic="true">
+                        <div class="toast-header">
+                            <i class="bi ${type === 'success' ? 'bi-check-circle text-success' : type === 'error' ? 'bi-exclamation-circle text-danger' : 'bi-info-circle text-primary'} me-2"></i>
+                            <strong class="me-auto">${type === 'success' ? '成功' : type === 'error' ? '错误' : '信息'}</strong>
+                            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+                        </div>
+                        <div class="toast-body">
+                            ${message}
+                        </div>
+                    </div>
+                `;
+    
+                toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+    
+                const toastElement = document.getElementById(toastId);
+                const toast = new bootstrap.Toast(toastElement, {
+                    autohide: true,
+                    delay: 3000
+                });
+    
+                toast.show();
+    
+                toastElement.addEventListener('hidden.bs.toast', function () {
+                    toastElement.remove();
+                });
+            }
+    
+            // 页面活动时检查到期时间
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) {
+                    updateExpiryDisplay();
+                }
+            });
+    
+            // 页面获取焦点时检查到期时间
+            window.addEventListener('focus', updateExpiryDisplay);
+    
+            // 初始加载卡密状态
+            loadCardStatus();
+            loadAuthCodes();
+            loadPrivateGames();
+    
+            // 可选：添加手动刷新按钮事件
+            const manualRefreshBtn = document.getElementById('manualRefreshBtn');
+            if (manualRefreshBtn) {
+                manualRefreshBtn.addEventListener('click', function () {
+                    refreshDashboardPage();
+                });
+            }
+    
+            // 微信授权相关函数
+            function startPollingForUuid() {
+                const checkUuidInterval = setInterval(() => {
+                    try {
+                        const iframeDoc = webView.contentDocument || webView.contentWindow.document;
+                        if (iframeDoc && iframeDoc.defaultView && iframeDoc.defaultView.extracted_uuid) {
+                            currentUuid = iframeDoc.defaultView.extracted_uuid;
+                            clearInterval(checkUuidInterval);
+                            startPollingStatus();
+                        }
+                    } catch (e) {
+                        // 跨域错误，忽略
+                    }
+                }, 1000);
+            }
+    
+            function startPollingStatus() {
+                if (pollInterval) {
+                    clearInterval(pollInterval);
+                }
+    
+                pollInterval = setInterval(() => {
+                    if (!currentUuid) return;
+                    pollCount++;
+                    document.getElementById('pollCount').textContent = pollCount;
+                    document.getElementById('pollingInfo').classList.remove('d-none');
+                    
+                    fetch(`/get_code_status?uuid=${encodeURIComponent(currentUuid)}&t=${Date.now()}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.status === 'success') {
+                                clearInterval(pollInterval);
+    
+                                const successContent = document.getElementById('successContent');
+                                const authUrlInput = document.getElementById('authUrl');
+                                const extractedCodeInput = document.getElementById('extractedCode');
+    
+                                successContent.classList.remove('d-none');
+                                progressBar.classList.add('d-none');
+                                statusText.textContent = '';
+    
+                                // 显示游戏图标
+                                const selectedGameOption = privateGameSpinner.options[privateGameSpinner.selectedIndex];
+                                if (selectedGameOption && selectedGameOption.dataset.iconUrl) {
+                                    const img = document.createElement('img');
+                                    img.src = `/proxy_image?url=${encodeURIComponent(selectedGameOption.dataset.iconUrl)}`;
+                                    img.className = 'game-icon';
+                                    img.onerror = function () {
+                                        this.style.display = 'none';
+                                        const fallback = document.createElement('div');
+                                        fallback.className = 'default-icon';
+                                        fallback.innerHTML = '<i class="bi bi-controller"></i>';
+                                        this.parentNode.appendChild(fallback);
+                                    };
+                                    successContent.prepend(img);
+                                }
+    
+                                if (data.code) {
+                                    authUrlInput.value = data.code;
+                                    const codeMatch = data.code.match(/code=([^&]+)/);
+                                    if (codeMatch) {
+                                        extractedCodeInput.value = codeMatch[1];
+                                        saveToInventory(data.code);
+                                    } else {
+                                        extractedCodeInput.value = "无法提取code，请查看完整URL";
+                                    }
+                                } else {
+                                    authUrlInput.value = "解析错误: " + (data.data || "无数据");
+                                    extractedCodeInput.value = "请检查控制台日志";
+                                }
+    
+                                console.log('获取到的授权数据:', data);
+                            } else if (data.status === 'pending') {
+                                console.log('授权进行中，继续轮询...');
+                            } else if (data.status === 'timeout') {
+                                clearInterval(pollInterval);
+                                statusText.textContent = '授权超时，请重试';
+                                progressBar.classList.add('d-none');
+                            }
+                        })
+                        .catch(error => {
+                            console.error('轮询授权状态失败:', error);
+                        });
+                }, 500);
+            }
+    
+            function openAuthPage() {
+                const selectedGameId = privateGameSpinner.value;
+                const selectedAuthCodeId = authCodeSpinner.value;
+    
+                if (!selectedGameId || !selectedAuthCodeId) {
+                    showToast('请先选择游戏和对接码', 'error');
+                    return;
+                }
+    
+                const selectedGameOption = privateGameSpinner.options[privateGameSpinner.selectedIndex];
+                const apiUrl = selectedGameOption.dataset.apiUrl;
+    
+                if (!apiUrl) {
+                    showToast('该游戏没有配置接口地址', 'error');
+                    return;
+                }
+    
+                resetAuthPage();
+                progressBar.classList.remove('d-none');
+                statusText.textContent = '正在打开微信授权页面...';
+                webViewContainer.classList.remove('d-none');
+    
+                const proxyUrl = `/proxy_auth_page?url=${encodeURIComponent(apiUrl)}`;
+                webView.src = proxyUrl;
+                statusText.textContent = '请使用微信扫描二维码完成授权';
+    
+                startPollingForUuid();
+            }
+    
+            function saveToInventory(authResult) {
+                const selectedAuthCode = authCodeSpinner.options[authCodeSpinner.selectedIndex];
+                const selectedGame = privateGameSpinner.options[privateGameSpinner.selectedIndex];
+    
+                const inventoryData = {
+                    auth_code_id: authCodeSpinner.value,
+                    auth_code: selectedAuthCode.dataset.authCode,
+                    user_email: "l202200@email.cn",
+                    game_icon: selectedGame.dataset.iconUrl,
+                    game_name: selectedGame.textContent,
+                    appid: selectedGame.dataset.appid,
+                    package_name: selectedGame.dataset.packageName,
+                    return_code: authResult,
+                    user_note: selectedAuthCode.dataset.userNote
+                };
+    
+                fetch('/api/user_inventory', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(inventoryData)
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            console.log('授权结果已保存到库存');
+                            showToast('授权成功并已保存到库存！', 'success');
+                            resetAuthPage();
+                            openAuthPage();
+                        } else {
+                            console.error('保存授权结果失败:', data.message);
+                            showToast('保存授权结果失败: ' + data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('保存授权结果时发生错误:', error);
+                        showToast('保存授权结果时发生错误', 'error');
+                    });
+            }
+    
+            // 绑定刷新按钮事件
+            const refreshButton = document.getElementById('refreshButton');
+            if (refreshButton) {
+                refreshButton.addEventListener('click', openAuthPage);
+            }
+    
+            // 绑定复制按钮事件
+            if (copyButton) {
+                copyButton.addEventListener('click', function () {
+                    const authUrlInput = document.getElementById('authUrl');
+                    if (authUrlInput) {
+                        authUrlInput.select();
+                        document.execCommand('copy');
+                        
+                        const originalText = this.innerHTML;
+                        this.innerHTML = '<i class="bi bi-check"></i> 已复制';
+                        this.classList.add('btn-success');
+                        
+                        setTimeout(() => {
+                            this.innerHTML = originalText;
+                            this.classList.remove('btn-success');
+                        }, 2000);
+                    }
+                });
+            }
+    
+            // 验证卡密有效性
+            function verifyCardValidity() {
+                const cardKey = sessionStorage.getItem('cardKey');
+                if (!cardKey) {
+                    console.log('未找到卡密信息');
+                    return;
+                }
+    
+                fetch('/api/verify_card_validity', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ card: cardKey })
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success && !data.valid) {
+                            forceLogout();
+                        } else if (!data.success) {
+                            console.error('验证卡密失败:', data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('验证卡密时发生错误:', error);
+                    });
+            }
+    
+            // 定期检查卡密有效性
+            setInterval(verifyCardValidity, 5 * 60 * 1000);
+        });
+    </script>
+</body>
+
+</html>

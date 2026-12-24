@@ -1,0 +1,142 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>茄子科技</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        html,body{height:100%;background:#1a1a2e;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden}
+        
+        .layout{display:flex;height:100vh;width:100vw}
+        
+        /* 侧边栏 */
+        .sidebar{width:220px;flex-shrink:0;background:#16213e;display:flex;flex-direction:column;border-right:1px solid rgba(255,255,255,0.06)}
+        .sidebar-header{padding:20px 16px;border-bottom:1px solid rgba(255,255,255,0.06)}
+        .sidebar-header h3{color:#fff;font-size:16px;font-weight:600}
+        .sidebar-header .sub{color:rgba(255,255,255,0.3);font-size:11px;margin-top:2px}
+        .sidebar-nav{flex:1;overflow-y:auto;padding:8px 0}
+        .nav-item{display:flex;align-items:center;gap:10px;padding:10px 16px;cursor:pointer;font-size:13px;color:rgba(255,255,255,0.5);transition:0.15s;border-left:3px solid transparent}
+        .nav-item:hover{color:#fff;background:rgba(255,255,255,0.03)}
+        .nav-item.active{color:#a29bfe;border-left-color:#6c5ce7;background:rgba(108,92,231,0.08)}
+        .nav-icon{width:18px;text-align:center;font-size:14px;flex-shrink:0}
+        .sidebar-footer{padding:12px 16px;border-top:1px solid rgba(255,255,255,0.06);cursor:pointer;display:flex;align-items:center;gap:8px}
+        .sidebar-footer:hover{background:rgba(255,255,255,0.03)}
+        .avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#6c5ce7,#a855f7);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#fff;flex-shrink:0}
+        .user-info{flex:1;min-width:0}
+        .user-name{font-size:12px;color:#e0e0e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .user-ver{font-size:10px;color:rgba(255,255,255,0.3)}
+        
+        /* 主内容区 */
+        .main{flex:1;display:flex;flex-direction:column;min-width:0}
+        .topbar{height:48px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid rgba(255,255,255,0.06);background:#16213e}
+        .topbar-title{color:#fff;font-size:15px;font-weight:500}
+        .topbar-user{font-size:12px;color:rgba(255,255,255,0.4)}
+        .content{flex:1;padding:0;overflow:hidden;background:#1a1a2e}
+        .content iframe{width:100%;height:100%;border:none;display:block}
+        
+        ::-webkit-scrollbar{width:4px}
+        ::-webkit-scrollbar-track{background:transparent}
+        ::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:2px}
+        
+        /* 自适应缩放 */
+        @media (max-width: 768px){.sidebar{width:56px}.sidebar-header h3,.sidebar-header .sub,.nav-item span,.user-name,.user-ver{display:none}.sidebar-footer{padding:8px;justify-content:center}}
+        
+        /* 首页概览 */
+        
+        
+    </style>
+</head>
+<body>
+
+<script>
+var APP_VERSION = 'v6.82';
+</script>
+
+<div class="layout">
+    <!-- 侧边栏 -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h3>茄子科技</h3>
+            <div class="sub">EGGPLANT TECH</div>
+        </div>
+        <div class="sidebar-nav" id="navContainer"></div>
+        <div class="sidebar-footer" id="userFooter" onclick="switchPage('profile',-1)" style="cursor:pointer">
+            <div class="avatar" id="userAvatar">L</div>
+            <div class="user-info">
+                <div class="user-name" id="userName">加载中...</div>
+                <div class="user-ver" id="userVer">v1.3</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 主内容 -->
+    <div class="main">
+        <div class="topbar">
+            <div class="topbar-title" id="pageTitle">首页</div>
+            
+        </div>
+        <div class="content">
+            <iframe id="pageFrame" src="/home" style="width:100%;height:100%;border:none;display:block"></iframe>
+        </div>
+    </div>
+</div>
+
+<script>
+var navItems = [
+    {page:'dashboard', icon:'📊', label:'首页'},
+    {page:'pages/fetch_code', icon:'📱', label:'获取Code'},
+    {page:'submit_game', icon:'🎮', label:'提交游戏'},
+    {page:'public_games', icon:'🌍', label:'公有游戏'},
+    {page:'private_games', icon:'🔒', label:'私有游戏'},
+    {page:'user_inventory', icon:'📦', label:'用户库存'},
+    {page:'users', icon:'👥', label:'用户管理'},
+    {page:'cards', icon:'🔑', label:'卡密管理'},
+    {page:'auth_codes', icon:'🔑', label:'对接码管理'},
+];
+
+var pageTitles = {};
+for(var i=0;i<navItems.length;i++) pageTitles[navItems[i].page] = navItems[i].label;
+
+var navContainer = document.getElementById('navContainer');
+for(var i=0;i<navItems.length;i++){
+    var item = navItems[i];
+    var el = document.createElement('div');
+    el.className = 'nav-item' + (i===0?' active':'');
+    el.innerHTML = '<span class="nav-icon">'+item.icon+'</span><span>'+item.label+'</span>';
+    el.onclick = function(p, idx){return function(){switchPage(p, idx);}}(item.page, i);
+    navContainer.appendChild(el);
+}
+
+function switchPage(page, idx){
+    document.querySelectorAll('.nav-item').forEach(function(e,i){e.className='nav-item'+(i===idx?' active':'');});
+    document.getElementById('pageTitle').textContent = pageTitles[page] || page;
+    document.getElementById('pageFrame').src = page === 'dashboard' ? '/home' : '/' + page;
+}
+
+// 加载用户信息
+fetch('/api/profile').then(function(r){return r.json()}).then(function(d){
+    if(d.email){
+        var name = d.email.split('@')[0];
+        document.getElementById('userName').textContent = d.nickname || name;
+        var ae = document.getElementById('userAvatar');
+        if(d.avatar){
+            ae.innerHTML = '<img src="'+d.avatar+'" style="width:30px;height:30px;border-radius:50%;object-fit:cover">';
+        } else {
+            ae.textContent = name.charAt(0).toUpperCase();
+        }
+    }
+}).catch(function(){
+    document.getElementById('userName').textContent = '未登录';
+});
+document.getElementById('userVer').textContent = APP_VERSION;
+
+// 自适应
+function autoZoom(){
+    var w = window.innerWidth;
+    document.body.style.zoom = w < 576 ? 0.6 : w < 768 ? 0.7 : w < 992 ? 0.8 : w < 1200 ? 0.9 : 1;
+}
+autoZoom(); window.addEventListener('resize', autoZoom);
+</script>
+</body>
+</html>

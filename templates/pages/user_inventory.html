@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>用户库存</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#1a1a2e;color:#e0e0e0;padding:20px}h2{color:#fff;font-size:20px;margin-bottom:16px}.card{background:#1e2a4a;border-radius:12px;padding:20px;border:1px solid rgba(255,255,255,0.08)}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.08)}th{color:rgba(255,255,255,0.5);font-weight:600;font-size:12px}td{color:#e0e0e0}.loading{text-align:center;padding:40px;color:rgba(255,255,255,0.5)}input{width:100%;padding:10px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:8px;color:#fff;font-size:14px;outline:none;margin-bottom:8px}button{padding:10px 24px;background:linear-gradient(135deg,#6c5ce7,#a855f7);border:none;border-radius:8px;color:#fff;font-size:14px;cursor:pointer;margin-bottom:12px}.msg{margin-top:8px;font-size:13px}</style>
+
+
+
+<style id="eye-theme">
+html, body {
+    background: #1a1a2e !important;
+    color: #e0e0e0 !important;
+    font-size: 14px !important;
+}
+.container-fluid, .container, .card, [class*="card"], .modal-content {
+    background: #16213e !important;
+    border-color: rgba(255,255,255,0.08) !important;
+}
+table { color: #e0e0e0 !important; }
+table th { background: rgba(255,255,255,0.05) !important; color: rgba(255,255,255,0.7) !important; }
+table td { border-color: rgba(255,255,255,0.06) !important; }
+h1,h2,h3,h4,h5,h6, p, span, label, div { color: #e0e0e0 !important; }
+input, select, textarea, .form-control {
+    background: #0f3460 !important;
+    border-color: rgba(255,255,255,0.15) !important;
+    color: #e0e0e0 !important;
+}
+.btn-primary, .btn-success { background: linear-gradient(135deg, #6c5ce7, #a855f7) !important; color: #fff !important; border: none !important; }
+.btn-danger { background: #e84026 !important; color: #fff !important; border: none !important; }
+.btn-warning { background: #e67e22 !important; color: #fff !important; border: none !important; }
+.btn-secondary, .btn-default { background: rgba(255,255,255,0.1) !important; color: #e0e0e0 !important; border: none !important; }
+a { color: #a29bfe !important; }
+a:hover { color: #6c5ce7 !important; }
+.nav-tabs .nav-link { color: rgba(255,255,255,0.5) !important; }
+.nav-tabs .nav-link.active { color: #a29bfe !important; border-color: #6c5ce7 !important; }
+.pagination .page-link { background: #0f3460 !important; border-color: rgba(255,255,255,0.1) !important; color: #e0e0e0 !important; }
+.pagination .page-item.active .page-link { background: #6c5ce7 !important; border-color: #6c5ce7 !important; color: #fff !important; }
+.badge-success { background: rgba(0,184,148,0.2) !important; color: #00b894 !important; }
+.badge-danger { background: rgba(232,64,38,0.2) !important; color: #e84026 !important; }
+.badge-warning { background: rgba(230,126,34,0.2) !important; color: #e67e22 !important; }
+.alert { background: #16213e !important; border-color: rgba(255,255,255,0.08) !important; color: #e0e0e0 !important; }
+.alert-success { border-left: 3px solid #00b894 !important; }
+.alert-danger { border-left: 3px solid #e84026 !important; }
+.alert-warning { border-left: 3px solid #e67e22 !important; }
+.alert-info { border-left: 3px solid #6c5ce7 !important; }
+.modal-header { border-bottom-color: rgba(255,255,255,0.08) !important; }
+.modal-footer { border-top-color: rgba(255,255,255,0.08) !important; }
+select option { background: #16213e !important; color: #e0e0e0 !important; }
+.toast { background: #16213e !important; color: #e0e0e0 !important; }
+.text-muted { color: rgba(255,255,255,0.4) !important; }
+pre, code { color: #e0e0e0 !important; }
+</style>
+
+
+</head>
+<body>
+<h2>用户库存</h2>
+<div class="card">
+<button onclick="addCode()">手动录入 Code</button>
+<div id="addForm" style="display:none">
+<input id="codeInput" placeholder="输入Code值">
+<select id="authCodeSelect" style="width:100%;padding:10px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:8px;color:#fff;font-size:14px;margin-bottom:8px">
+<option value="">加载中...</option>
+</select>
+<button onclick="saveCode()" style="background:#00b894">保存</button>
+<div class="msg" id="msgDiv"></div>
+</div>
+<div id="listDiv" style="margin-top:12px">加载中...</div>
+</div>
+<script>
+function loadInventories(){
+    fetch('/api/user_inventory').then(function(r){return r.json()}).then(function(j){
+        if(!j.success||!j.data||j.data.length===0){document.getElementById('listDiv').innerHTML='暂无库存';return}
+        var h='<div style="margin-bottom:8px;display:flex;gap:6px"><button class="btn-sm" style="background:#e84026;padding:4px 10px" onclick="batchDeleteInv()">批量删除</button><button class="btn-sm" style="background:#6c5ce7;padding:4px 10px" onclick="batchMarkUsed()">标记已用</button><button class="btn-sm" style="background:#00b894;padding:4px 10px" onclick="batchMarkUnused()">标记未用</button></div><table><thead><tr><th><input type="checkbox" onclick="toggleAll(this)"></th><th>序号</th><th>用户邮箱</th><th>对接码</th><th>游戏图标</th><th>游戏名称</th><th>AppID</th><th>包名</th><th>返回Code</th><th>创建时间</th><th>是否使用</th><th>用户备注</th><th>操作</th></tr></thead><tbody>';
+        for(var i=0;i<j.data.length;i++){
+            var a=j.data[i];
+            var icon=a.game_icon?'<img src="'+a.game_icon+'" style="width:24px;height:24px;border-radius:4px">':'';
+            var used=a.is_used?'<span style="color:#e84026">已使用</span>':'<span style="color:#00b894">未使用</span>';
+            h+='<tr><td><input type="checkbox" class="inv-check" value="'+a.id+'"></td><td>'+a.id+'</td><td>'+(a.user_email||'')+'</td><td>'+(a.auth_code||'')+'</td><td>'+icon+'</td><td>'+(a.game_name||'')+'</td><td>'+(a.appid||'')+'</td><td>'+(a.package_name||'')+'</td><td style="font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis">'+(a.return_code||'')+'</td><td>'+(a.created_time||'')+'</td><td>'+used+'</td><td>'+(a.user_note||'')+'</td><td><button class="btn-sm" style="background:#6c5ce7;padding:2px 6px;font-size:11px" onclick="toggleUsed('+a.id+',this)">'+(a.is_used?'恢复':'标已用')+'</button> <button class="btn-sm" style="background:#e84026;padding:2px 6px;font-size:11px" onclick="delSingleInv('+a.id+')">删除</button></td></tr>'
+        }
+        h+='</tbody></table>';
+        document.getElementById('listDiv').innerHTML=h;
+    }).catch(function(){document.getElementById('listDiv').innerHTML='加载失败'});
+}
+
+var _invCheckedIds=function(){var c=[];document.querySelectorAll('.inv-check:checked').forEach(function(e){c.push(parseInt(e.value))});return c};
+function toggleAll(el){document.querySelectorAll('.inv-check').forEach(function(e){e.checked=el.checked})}
+function toggleUsed(id,btn){
+    fetch('/api/mark_inventory_used',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,is_used:btn.textContent=='标已用'?1:0})}).then(function(r){return r.json()}).then(function(j){if(j.success)loadInventories()})
+}
+function delSingleInv(id){
+    if(!confirm('确定删除该库存?'))return;
+    fetch('/api/delete_inventory?id='+id).then(function(r){return r.json()}).then(function(j){if(j.success)loadInventories();else alert(j.message)})
+}
+function batchDeleteInv(){
+    var ids=_invCheckedIds();if(!ids.length){alert('请先选择');return}
+    if(!confirm('确定删除 '+ids.length+' 条库存?'))return;
+    fetch('/api/delete_inventory_batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:ids})}).then(function(r){return r.json()}).then(function(j){if(j.success)loadInventories();else alert(j.message)})
+}
+function batchMarkUsed(){
+    var ids=_invCheckedIds();if(!ids.length){alert('请先选择');return}
+    Promise.all(ids.map(function(id){
+        return fetch('/api/mark_inventory_used',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,is_used:1})}).then(function(r){return r.json()})
+    })).then(function(){loadInventories()})
+}
+function batchMarkUnused(){
+    var ids=_invCheckedIds();if(!ids.length){alert('请先选择');return}
+    Promise.all(ids.map(function(id){
+        return fetch('/api/mark_inventory_used',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,is_used:0})}).then(function(r){return r.json()})
+    })).then(function(){loadInventories()})
+}
+function addCode(){
+    var f=document.getElementById('addForm');
+    f.style.display=f.style.display==='none'?'block':'none';
+    if(f.style.display==='block'){
+        fetch('/api/auth_codes').then(function(r){return r.json()}).then(function(j){
+            if(j.success&&j.data){
+                var s='<option value="">选择对接码</option>';
+                for(var i=0;i<j.data.length;i++){
+                    s+='<option value="'+j.data[i].id+'">'+j.data[i].game_name+' ('+j.data[i].auth_code+')</option>'
+                }
+                document.getElementById('authCodeSelect').innerHTML=s;
+            }
+        });
+    }
+}
+
+function saveCode(){
+    var code=document.getElementById('codeInput').value.trim();
+    var aid=document.getElementById('authCodeSelect').value;
+    if(!code||!aid){document.getElementById('msgDiv').innerHTML='请填写Code并选择对接码';return}
+    fetch('/api/manual_add_inventory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth_code_id:parseInt(aid),code:code})})
+    .then(function(r){return r.json()}).then(function(j){
+        document.getElementById('msgDiv').innerHTML=j.message||'已录入';
+        if(j.success){document.getElementById('codeInput').value='';loadInventories()}
+    }).catch(function(e){document.getElementById('msgDiv').innerHTML='失败: '+e.message});
+}
+
+loadInventories();
+</script>
+</body>
+</html>

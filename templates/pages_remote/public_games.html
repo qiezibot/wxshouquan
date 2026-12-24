@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>公有游戏列表</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        .game-table {
+            font-size: 14px;
+        }
+        .game-table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+        }
+        .game-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            object-fit: cover;
+        }
+        .pagination-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+        }
+        .search-box {
+            max-width: 300px;
+        }
+        .table-hover tbody tr:hover {
+            background-color: rgba(13, 110, 253, 0.05);
+        }
+        .api-link {
+            cursor: pointer;
+            color: #0d6efd;
+            text-decoration: underline;
+        }
+        .default-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6c757d;
+        }
+        .loading-icon {
+            opacity: 0.5;
+        }
+        #copyApiBtn.copied {
+            background-color: #198754;
+            border-color: #198754;
+        }
+        #apiContent {
+            user-select: all;
+            -webkit-user-select: all;
+            -moz-user-select: all;
+            -ms-user-select: all;
+        }
+        .action-buttons {
+            white-space: nowrap;
+        }
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        .toast {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border: none;
+            min-width: 300px;
+        }
+
+        .toast-success {
+            border-left: 4px solid #28a745;
+        }
+
+        .toast-error {
+            border-left: 4px solid #dc3545;
+        }
+
+        .toast-warning {
+            border-left: 4px solid #ffc107;
+        }
+
+        .toast-info {
+            border-left: 4px solid #17a2b8;
+        }
+    </style>
+</head>
+<body>
+    <div class="toast-container" id="toastContainer"></div>
+    <div class="container-fluid py-4">
+        <!-- 添加统计卡片 -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card bg-primary text-white">
+                    <div class="card-body">
+                        <h5 class="card-title">总游戏数</h5>
+                        <h3 class="card-text" id="totalGames">0</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card bg-success text-white">
+                    <div class="card-body">
+                        <h5 class="card-title">今日新增</h5>
+                        <h3 class="card-text" id="todayAdded">0</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="bi bi-controller me-2"></i>公有游戏列表</h2>
+            <div class="d-flex">
+                <div class="input-group search-box">
+                    <input type="text" id="searchInput" class="form-control" placeholder="搜索游戏名称...">
+                    <button class="btn btn-outline-secondary" type="button" id="searchButton">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover game-table mb-0">
+                        <thead>
+                            <tr>
+                                <th width="50">序号</th>
+                                <th width="80">游戏图标</th>
+                                <th>游戏名称</th>
+                                <th>AppID</th>
+                                <th>包名</th>
+                                <th>接口地址</th>
+                                <th width="120">添加时间</th>
+                                <th width="100">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gameList">
+                            <!-- 游戏数据将通过JavaScript动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- 加载指示器 -->
+                <div id="loadingIndicator" class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="mt-2 text-muted">正在加载游戏数据...</p>
+                </div>
+                
+                <!-- 无数据提示 -->
+                <div id="noData" class="text-center py-5 d-none">
+                    <i class="bi bi-inbox display-4 text-muted"></i>
+                    <p class="mt-2 text-muted">暂无游戏数据</p>
+                </div>
+            </div>
+            
+            <!-- 分页控件 -->
+            <div class="card-footer">
+                <div class="pagination-container">
+                    <div class="text-muted" id="pageInfo">
+                        显示 0-0 条，共 0 条
+                    </div>
+                    <nav>
+                        <ul class="pagination mb-0" id="pagination">
+                            <li class="page-item disabled">
+                                <a class="page-link" href="#" id="prevPage">上一页</a>
+                            </li>
+                            <li class="page-item active">
+                                <a class="page-link" href="#">1</a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="#" id="nextPage">下一页</a>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 接口详情模态框 -->
+    <div class="modal fade" id="apiModal" tabindex="-1" aria-labelledby="apiModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="apiModalLabel">接口详情</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <pre id="apiContent" class="bg-light p-3 rounded" style="max-height: 400px; overflow: auto;"></pre>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" class="btn btn-primary" id="copyApiBtn">复制内容</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            let currentPage = 1;
+            const perPage = 10;
+            let totalPages = 1;
+            let currentSearch = '';
+            let currentApiUrl = ''; // 存储当前显示的API URL
+            
+            // 加载游戏数据
+            function loadGames(page = 1, search = '') {
+                document.getElementById('loadingIndicator').classList.remove('d-none');
+                document.getElementById('noData').classList.add('d-none');
+                document.getElementById('gameList').innerHTML = '';
+                
+                fetch(`/api/public_games?page=${page}&per_page=${perPage}&search=${encodeURIComponent(search)}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        document.getElementById('loadingIndicator').classList.add('d-none');
+                        
+                        if (data.success) {
+                            renderGames(data.data);
+                            updatePagination(data.pagination);
+                        } else {
+                            showError('加载游戏数据失败');
+                        }
+                    })
+                    .catch(error => {
+                        document.getElementById('loadingIndicator').classList.add('d-none');
+                        console.error('Error:', error);
+                        showError('加载游戏数据时发生错误');
+                    });
+            }
+            
+            // 渲染游戏列表
+            function renderGames(games) {
+                const gameList = document.getElementById('gameList');
+                
+                if (games.length === 0) {
+                    document.getElementById('noData').classList.remove('d-none');
+                    return;
+                }
+                
+                games.forEach((game, index) => {
+                    const startIndex = (currentPage - 1) * perPage;
+                    const row = document.createElement('tr');
+                    
+                    row.innerHTML = `
+                        <td>${startIndex + index + 1}</td>
+                        <td>
+                            ${game.icon_url ? 
+                                `<img src="${game.icon_url}" class="game-icon" alt="${game.name}" 
+                                    onerror="handleImageError(this, '${game.icon_url}')">` : 
+                                `<div class="default-icon">
+                                    <i class="bi bi-controller"></i>
+                                </div>`
+                            }
+                        </td>
+                        <td>${game.name}</td>
+                        <td><code>${game.appid}</code></td>
+                        <td><code>${game.package_name}</code></td>
+                        <td>
+          ${game.api_url ? 
+        `<span class="api-link long-text" data-api="${game.api_url}" title="${game.api_url}">查看接口</span>` : 
+        '无'
+    }
+                        </td>
+                        <td>${formatDate(game.created_time)}</td>
+                        <td class="action-buttons">
+                            <button class="btn btn-sm btn-success add-to-private-btn" data-id="${game.id}">
+                                <i class="bi bi-plus-circle"></i> 加入
+                            </button>
+                        </td>
+                    `;
+                    
+                    gameList.appendChild(row);
+                });
+                
+                // 添加接口查看事件
+                document.querySelectorAll('.api-link').forEach(link => {
+                    link.addEventListener('click', function() {
+                        const apiUrl = this.getAttribute('data-api');
+                        showApiDetails(apiUrl);
+                    });
+                });
+                
+                // 添加加入按钮事件
+                document.querySelectorAll('.add-to-private-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const gameId = this.getAttribute('data-id');
+                        addToPrivate(gameId);
+                    });
+                });
+            }
+            
+            // 添加到私有游戏函数
+            function addToPrivate(publicGameId) {
+                fetch(`/api/private_games/add_from_public/${publicGameId}`, {
+                    method: 'POST'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showSuccess('游戏已添加到私有列表');
+                    } else {
+                        showError(data.message || '添加失败');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showError('添加时发生错误');
+                });
+            }
+            
+            // 处理图片加载错误 - 使用代理
+            function handleImageError(img, originalUrl) {
+                // 先标记为加载中
+                img.classList.add('loading-icon');
+                
+                // 使用代理服务获取图片
+                fetch(`/proxy_image?url=${encodeURIComponent(originalUrl)}`)
+                    .then(response => {
+                        if (response.ok) {
+                            return response.blob();
+                        }
+                        throw new Error('Network response was not ok.');
+                    })
+                    .then(blob => {
+                        const url = URL.createObjectURL(blob);
+                        img.src = url;
+                        img.classList.remove('loading-icon');
+                    })
+                    .catch(error => {
+                        console.error('代理获取图片失败:', error);
+                        // 如果代理也失败，显示默认图标
+                        img.style.display = 'none';
+                        const parent = img.parentNode;
+                        const fallback = document.createElement('div');
+                        fallback.className = 'default-icon';
+                        fallback.innerHTML = '<i class="bi bi-controller"></i>';
+                        parent.appendChild(fallback);
+                    });
+            }
+            
+            // 显示接口详情
+            function showApiDetails(apiUrl) {
+                currentApiUrl = apiUrl; // 存储当前API URL
+                document.getElementById('apiContent').textContent = apiUrl;
+                
+                // 重置复制按钮状态
+                const copyBtn = document.getElementById('copyApiBtn');
+                copyBtn.textContent = '复制内容';
+                copyBtn.classList.remove('copied');
+                
+                const apiModal = new bootstrap.Modal(document.getElementById('apiModal'));
+                apiModal.show();
+                
+                // 自动选择文本以便用户手动复制
+                setTimeout(() => {
+                    const apiContent = document.getElementById('apiContent');
+                    const range = document.createRange();
+                    range.selectNodeContents(apiContent);
+                    const selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                }, 300);
+            }
+            
+            // 复制到剪贴板的兼容性方案
+            function copyToClipboard(text) {
+                return new Promise((resolve) => {
+                    // 首先尝试使用现代的Clipboard API
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text)
+                            .then(() => resolve(true))
+                            .catch((err) => {
+                                console.error('Clipboard API 失败:', err);
+                                // 如果现代API失败，使用降级方案
+                                useFallbackCopyMethod(text, resolve);
+                            });
+                    } else {
+                        // 如果不支持Clipboard API，使用降级方案
+                        useFallbackCopyMethod(text, resolve);
+                    }
+                });
+            }
+            
+            // 降级复制方案
+            function useFallbackCopyMethod(text, resolve) {
+                try {
+                    // 创建临时textarea元素
+                    const textarea = document.createElement('textarea');
+                    textarea.value = text;
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    textarea.style.left = '-9999px';
+                    textarea.style.top = '0';
+                    document.body.appendChild(textarea);
+                    
+                    // 选择并复制文本
+                    textarea.select();
+                    textarea.setSelectionRange(0, 99999); // 对于移动设备
+                    
+                    const successful = document.execCommand('copy');
+                    document.body.removeChild(textarea);
+                    
+                    resolve(successful);
+                } catch (err) {
+                    console.error('降级复制方案失败:', err);
+                    resolve(false);
+                }
+            }
+            
+            // 更新分页控件
+            function updatePagination(pagination) {
+                currentPage = pagination.page;
+                totalPages = pagination.pages;
+                
+                // 更新页面信息
+                const start = (currentPage - 1) * perPage + 1;
+                const end = Math.min(currentPage * perPage, pagination.total);
+                document.getElementById('pageInfo').textContent = 
+                    `显示 ${start}-${end} 条，共 ${pagination.total} 条`;
+                
+                // 更新分页按钮状态
+                document.getElementById('prevPage').parentElement.classList.toggle('disabled', currentPage === 1);
+                document.getElementById('nextPage').parentElement.classList.toggle('disabled', currentPage === totalPages);
+                
+                // 生成页码按钮
+                const paginationElement = document.getElementById('pagination');
+                const prevPageItem = paginationElement.firstElementChild;
+                const nextPageItem = paginationElement.lastElementChild;
+                
+                // 清除中间的页码按钮
+                while (paginationElement.children.length > 2) {
+                    paginationElement.removeChild(paginationElement.children[1]);
+                }
+                
+                // 添加页码按钮
+                const startPage = Math.max(1, currentPage - 2);
+                const endPage = Math.min(totalPages, startPage + 4);
+                
+                for (let i = startPage; i <= endPage; i++) {
+                    const pageItem = document.createElement('li');
+                    pageItem.className = `page-item ${i === currentPage ? 'active' : ''}`;
+                    
+                    const pageLink = document.createElement('a');
+                    pageLink.className = 'page-link';
+                    pageLink.href = '#';
+                    pageLink.textContent = i;
+                    pageLink.onclick = function(e) {
+                        e.preventDefault();
+                        loadGames(i, currentSearch);
+                    };
+                    
+                    pageItem.appendChild(pageLink);
+                    paginationElement.insertBefore(pageItem, nextPageItem);
+                }
+            }
+            
+            // 格式化日期
+            function formatDate(dateString) {
+                const date = new Date(dateString);
+                return date.toLocaleDateString('zh-CN');
+            }
+            
+            // 显示错误信息
+            function showError(message) {
+                showToast(message, 'error');
+            }
+            
+            // 显示成功信息
+            function showSuccess(message) {
+                showToast(message, 'success');
+            }
+            
+            // 显示吐司通知
+            function showToast(message, type = 'success') {
+                const toastContainer = document.getElementById('toastContainer');
+                const toastId = 'toast-' + Date.now();
+
+                const toastHtml = `
+                    <div id="${toastId}" class="toast toast-${type}" role="alert" aria-live="assertive" aria-atomic="true">
+                        <div class="toast-header">
+                            <i class="bi ${type === 'success' ? 'bi-check-circle text-success' : type === 'error' ? 'bi-exclamation-circle text-danger' : type === 'warning' ? 'bi-exclamation-triangle text-warning' : 'bi-info-circle text-primary'} me-2"></i>
+                            <strong class="me-auto">${type === 'success' ? '成功' : type === 'error' ? '错误' : type === 'warning' ? '警告' : '信息'}</strong>
+                            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+                        </div>
+                        <div class="toast-body">
+                            ${message}
+                        </div>
+                    </div>
+                `;
+
+                toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+
+                const toastElement = document.getElementById(toastId);
+                const toast = new bootstrap.Toast(toastElement, {
+                    autohide: true,
+                    delay: 3000
+                });
+
+                toast.show();
+
+                // 移除隐藏的吐司
+                toastElement.addEventListener('hidden.bs.toast', function () {
+                    toastElement.remove();
+                });
+            }
+            
+            // 添加加载统计信息的函数
+            function loadGameStatistics() {
+                fetch('/api/game_statistics')
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('获取统计信息失败');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (data.success) {
+                            document.getElementById('totalGames').textContent = data.data.total_games;
+                            document.getElementById('todayAdded').textContent = data.data.today_added;
+                        } else {
+                            console.error('加载游戏统计信息失败:', data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('加载游戏统计信息时发生错误:', error);
+                    });
+            }
+            
+            // 初始化事件监听
+            document.getElementById('searchButton').addEventListener('click', function() {
+                currentSearch = document.getElementById('searchInput').value;
+                loadGames(1, currentSearch);
+            });
+            
+            document.getElementById('searchInput').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    currentSearch = this.value;
+                    loadGames(1, currentSearch);
+                }
+            });
+            
+            document.getElementById('prevPage').addEventListener('click', function(e) {
+                e.preventDefault();
+                if (currentPage > 1) {
+                    loadGames(currentPage - 1, currentSearch);
+                }
+            });
+            
+            document.getElementById('nextPage').addEventListener('click', function(e) {
+                e.preventDefault();
+                if (currentPage < totalPages) {
+                    loadGames(currentPage + 1, currentSearch);
+                }
+            });
+            
+            // 复制按钮事件监听
+            document.getElementById('copyApiBtn').addEventListener('click', function() {
+                const copyBtn = this;
+                const originalText = copyBtn.textContent;
+                
+                copyToClipboard(currentApiUrl).then(success => {
+                    if (success) {
+                        copyBtn.textContent = '已复制!';
+                        copyBtn.classList.add('copied');
+                        
+                        // 2秒后恢复原始文本
+                        setTimeout(() => {
+                            copyBtn.textContent = originalText;
+                            copyBtn.classList.remove('copied');
+                        }, 2000);
+                    } else {
+                        // 如果自动复制失败，提示用户手动复制
+                        showToast('自动复制失败，请手动选择并复制文本（文本已自动选中）');
+                        
+                        // 重新选择文本以便用户手动复制
+                        const apiContent = document.getElementById('apiContent');
+                        const range = document.createRange();
+                        range.selectNodeContents(apiContent);
+                        const selection = window.getSelection();
+                        selection.removeAllRanges();
+                        selection.addRange(range);
+                    }
+                });
+            });
+            
+            // 模态框关闭时重置复制按钮
+            document.getElementById('apiModal').addEventListener('hidden.bs.modal', function() {
+                const copyBtn = document.getElementById('copyApiBtn');
+                copyBtn.textContent = '复制内容';
+                copyBtn.classList.remove('copied');
+                
+                // 清除文本选择
+                window.getSelection().removeAllRanges();
+            });
+            
+            // 初始加载
+            loadGames();
+            loadGameStatistics(); // 加载统计信息
+        });
+        
+        // 全局函数，供onerror调用
+        window.handleImageError = function(img, originalUrl) {
+            // 先标记为加载中
+            img.classList.add('loading-icon');
+            
+            // 使用代理服务获取图片
+            fetch(`/proxy_image?url=${encodeURIComponent(originalUrl)}`)
+                .then(response => {
+                    if (response.ok) {
+                        return response.blob();
+                    }
+                    throw new Error('Network response was not ok.');
+                })
+                .then(blob => {
+                    const url = URL.createObjectURL(blob);
+                    img.src = url;
+                    img.classList.remove('loading-icon');
+                })
+                .catch(error => {
+                    console.error('代理获取图片失败:', error);
+                    // 如果代理也失败，显示默认图标
+                    img.style.display = 'none';
+                    const parent = img.parentNode;
+                    const fallback = document.createElement('div');
+                    fallback.className = 'default-icon';
+                    fallback.innerHTML = '<i class="bi bi-controller"></i>';
+                    parent.appendChild(fallback);
+                });
+        };
+    </script>
+</body>
+</html>

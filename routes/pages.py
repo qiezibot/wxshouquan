@@ -1,9 +1,10 @@
-from flask import Blueprint, render_template, request, session, redirect, jsonify
+from flask import Blueprint, render_template, request, session, redirect, jsonify, make_response
 from app_factory import db
 from models import AuthSession
 from datetime import datetime
 import uuid
 import requests
+import threading
 
 pages_bp = Blueprint('pages', __name__)
 
@@ -29,12 +30,144 @@ def fetch_code_page():
     return render_template('pages/fetch_code.html')
 
 
+WECHAT_MOBILE_UA = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+    "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 "
+    "MicroMessenger/8.0.40(0x18002831) NetType/WIFI Language/zh_CN"
+)
+
+
+def _wx_qr_poll_worker(wx_uuid, _flask_app=None):
+    """后台长轮询微信扫码结果，写入 AuthSession。
+    wx_errcode: 408=未扫码(继续) 405=已扫码待确认 404=已确认(拿到code) 402=取消
+    """
+    import re as _re
+    import time as _time
+    app = _flask_app
+    if app is None:
+        try:
+            from flask import current_app
+            app = current_app._get_current_object()
+        except Exception:
+            return
+
+    def _update(**kw):
+        try:
+            with app.app_context():
+                row = AuthSession.query.filter_by(uuid=wx_uuid).first()
+                if not row:
+                    return
+                for k, v in kw.items():
+                    setattr(row, k, v)
+                db.session.commit()
+        except Exception:
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+
+    sess = requests.Session()
+    sess.headers.update({"User-Agent": WECHAT_MOBILE_UA})
+    deadline = _time.time() + 300  # 5 分钟超时
+
+    while _time.time() < deadline:
+        try:
+            lp = ("https://open.weixin.qq.com/connect/l/qrconnect?uuid=%s&_=%d"
+                  % (wx_uuid, int(_time.time() * 1000)))
+            r = sess.get(lp, timeout=45)
+            txt = r.text
+            m = _re.search(r"wx_errcode\s*=\s*(\d+)", txt)
+            errcode = int(m.group(1)) if m else 0
+            if errcode == 404:
+                cm = _re.search(r"wx_code\s*=\s*'([^']*)'", txt)
+                wx_code = cm.group(1) if cm else ""
+                _update(
+                    status="success",
+                    code="https://open.weixin.qq.com/connect/oauth2/authorize?code=%s&state=wx_qr" % wx_code,
+                    data=wx_code,
+                )
+                return
+            if errcode == 402:
+                _update(status="timeout")
+                return
+            if errcode == 405:
+                # 已扫码待确认 -> 继续轮询
+                continue
+            # 408 / 其他: 稍等再试
+            _time.sleep(0.2)
+        except Exception:
+            _time.sleep(0.5)
+    _update(status="timeout")
+
+
 @pages_bp.route('/proxy_auth_page', methods=['GET'])
 def proxy_auth_page():
+    """服务端代理微信 qrconnect 页面。
+    普通浏览器直连微信会报“你使用的浏览器暂不支持微信登录”，
+    必须用微信 UA 代理。拿到页面后注入 extracted_uuid 供上层 iframe 读取。
+    """
     target_url = request.args.get('url', '')
     if not target_url:
         return '缺少url参数', 400
-    return render_template('proxy_auth.html', target_url=target_url)
+
+    import re as _re
+
+    try:
+        r = requests.get(target_url, timeout=20, headers={
+            "User-Agent": WECHAT_MOBILE_UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "zh-CN,zh;q=0.9",
+            "Referer": "https://open.weixin.qq.com/",
+        })
+        html = r.content
+        try:
+            txt = html.decode("utf-8")
+        except Exception:
+            txt = html.decode("gbk", "ignore")
+    except Exception as e:
+        return ('无法访问微信授权页面: %s' % e), 502
+
+    m = _re.search(r'uuid\s*:\s*"([^"]+)"', txt)
+    wx_uuid = m.group(1) if m else ''
+    nm = _re.search(r'<strong class="auth_nickname">([^<]*)</strong>', txt)
+    game_name = nm.group(1) if nm else ''
+    pm = _re.search(r'bundleid=([^&]+)', target_url)
+    pkg = pm.group(1) if pm else ''
+
+    if wx_uuid:
+        try:
+            if not AuthSession.query.filter_by(uuid=wx_uuid).first():
+                row = AuthSession(uuid=wx_uuid, status='pending', data=wx_uuid)
+                db.session.add(row)
+                db.session.commit()
+                try:
+                    from flask import current_app as _ca
+                    _app_obj = _ca._get_current_object()
+                except Exception:
+                    _app_obj = None
+                t = threading.Thread(target=_wx_qr_poll_worker, args=(wx_uuid, _app_obj), daemon=True)
+                t.start()
+        except Exception:
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+
+    inject = ('\n<script>\n'
+              'var extracted_uuid = "%s";\n'
+              'var extracted_game_name = "%s";\n'
+              'var extracted_package_name = "%s";\n'
+              '</script>\n' % (wx_uuid, game_name.replace('"', '\\"'), pkg))
+    if '</body>' in txt.lower():
+        idx = txt.lower().rfind('</body>')
+        txt = txt[:idx] + inject + txt[idx:]
+    else:
+        txt += inject
+
+    resp = make_response(txt)
+    resp.headers['Content-Type'] = 'text/html; charset=utf-8'
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 
 @pages_bp.route('/create_auth_session', methods=['POST'])

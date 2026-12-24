@@ -432,7 +432,14 @@ def get_public_games():
         db.session.commit()
         return jsonify({'success': True, 'message': '\u521b\u5efa\u6210\u529f', 'id': game.id})
     
+    search = (request.args.get('search') or '').strip()
     query = PublicGame.query
+    if search:
+        query = query.filter(db.or_(
+            PublicGame.name.ilike('%' + search + '%'),
+            PublicGame.appid.ilike('%' + search + '%'),
+            PublicGame.package_name.ilike('%' + search + '%')
+        ))
     total = query.count()
     pages = (total + per_page - 1) // per_page
     games = query.order_by(PublicGame.id.desc()).offset((page - 1) * per_page).limit(per_page).all()

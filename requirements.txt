@@ -5,3 +5,4 @@ flask-session==0.8.0
 qrcode[pil]==8.0
 requests
 gunicorn
+psycopg2-binary==2.9.10

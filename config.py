@@ -12,6 +12,9 @@ if _db_url:
     # 老版本 Railway 给的是 postgres://，SQLAlchemy 需要 postgresql://
     if _db_url.startswith('postgres://'):
         _db_url = _db_url.replace('postgres://', 'postgresql://', 1)
+    # SQLAlchemy 2.x + 只装了 psycopg2-binary 时必须指明驱动，否则它去找 psycopg(v3)
+    if _db_url.startswith('postgresql://'):
+        _db_url = 'postgresql+psycopg2://' + _db_url[len('postgresql://'):]
     SQLALCHEMY_DATABASE_URI = _db_url
 else:
     SQLALCHEMY_DATABASE_URI = 'sqlite:///' + os.path.join(BASE_DIR, 'database.db')

@@ -456,3 +456,38 @@ def add_from_public(pgid):
 # 管理员登录时 session 里的 card_key 是空，老 /api/card_status 会返回"卡密不存在"，
 # 导致新首页顶部卡密/到期时间是空的。这里做一个兜底：
 # 管理员 -> 取他名下任意一张有效卡；普通用户 -> 取 session 里的卡。
+
+
+# --------------------------------------------------------------------------
+# 兼容 RESTful DELETE /api/private_games/<id>  (新内页 private_games.html 用的是这个)
+# 后端原来只有 /private_games/<id>/delete，导致点删除 404ã
+# --------------------------------------------------------------------------
+@remote_bp.route('/private_games/<int:game_id>', methods=['DELETE', 'POST'])
+def delete_private_game_rest(game_id):
+    if not _uid():
+        return jsonify({'success': False, 'message': '未登录'}), 401
+    game = PrivateGame.query.get(game_id)
+    if not game:
+        return jsonify({'success': False, 'message': '游戏不存在'}), 404
+    try:
+        db.session.delete(game)
+        db.session.commit()
+        return jsonify({'success': True, 'message': '已删除'})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)})
+
+
+@remote_bp.route('/private_games/<int:game_id>', methods=['PUT', 'PATCH'])
+def update_private_game_rest(game_id):
+    if not _uid():
+        return jsonify({'success': False, 'message': '未登录'}), 401
+    game = PrivateGame.query.get(game_id)
+    if not game:
+        return jsonify({'success': False, 'message': '游戏不存在'}), 404
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    for k in ('name', 'appid', 'package_name', 'api_url', 'icon_url'):
+        if k in data and data[k] is not None:
+            setattr(game, k, data[k])
+    db.session.commit()
+    return jsonify({'success': True, 'message': '更新成功'})

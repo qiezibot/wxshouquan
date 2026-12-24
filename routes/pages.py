@@ -16,7 +16,7 @@ def auth_page():
 
 @pages_bp.route('/dashboard')
 def dashboard():
-    return render_template('dashboard.html')
+    return render_template('pages_remote/dashboard.html')
 
 
 @pages_bp.route('/dashboard#')
@@ -114,27 +114,27 @@ def auth_qrcode():
 # The iframe sub-pages - each is a separate HTML file
 @pages_bp.route('/extract_appid')
 def extract_appid():
-    return render_template('pages/extract_appid.html')
+    return render_template('pages_remote/extract_appid.html')
 
 
 @pages_bp.route('/auth_codes')
 def auth_codes_page():
-    return render_template('pages/auth_codes.html')
+    return render_template('pages_remote/auth_codes.html')
 
 
 @pages_bp.route('/private_games')
 def private_games_page():
-    return render_template('pages/private_games.html')
+    return render_template('pages_remote/private_games.html')
 
 
 @pages_bp.route('/public_games')
 def public_games_page():
-    return render_template('pages/public_games.html')
+    return render_template('pages_remote/public_games.html')
 
 
 @pages_bp.route('/user_inventory')
 def user_inventory_page():
-    return render_template('pages/user_inventory.html')
+    return render_template('pages_remote/user_inventory.html')
 
 
 @pages_bp.route('/manual_code')
@@ -146,7 +146,7 @@ def manual_code_page():
 
 @pages_bp.route('/submit_game')
 def submit_game_page():
-    return render_template('pages/submit_game.html')
+    return render_template('pages_remote/submit_game.html')
 
 
 @pages_bp.route('/profile')

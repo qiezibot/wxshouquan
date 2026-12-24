@@ -40,10 +40,12 @@ def create_app():
     from routes.pages import pages_bp
     from routes.game_list_api import register_game_list_api
     from routes.yyb import yyb_bp
+    from routes.api_remote_compat import remote_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(yyb_bp)
     app.register_blueprint(api_bp, url_prefix='/api')
+    app.register_blueprint(remote_bp, url_prefix='/api')
     app.register_blueprint(android_bp, url_prefix='/api/android')
     app.register_blueprint(pages_bp)
 

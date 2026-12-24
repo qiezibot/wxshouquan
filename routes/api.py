@@ -1,6 +1,6 @@
 ﻿from flask import Blueprint, request, jsonify, session, make_response
 from app_factory import db
-from models import Card, AuthCode, PrivateGame, PublicGame, GameSubmit, Inventory, AuthSession
+from models import Card, AuthCode, PrivateGame, PublicGame, GameSubmit, Inventory, AuthSession, User
 from datetime import datetime
 import uuid
 import json as json_module
@@ -44,7 +44,10 @@ def card_status():
         return jsonify({'success': False, 'message': '\u672a\u767b\u5f55'}), 401
     
     card_key = session.get('card_key', '')
-    card = Card.query.filter_by(card_key=card_key).first()
+    card = Card.query.filter_by(card_key=card_key).first() if card_key else None
+    if not card:
+        # 兜底: 管理员登录时没带卡密，取名下最新一张
+        card = Card.query.filter_by(user_id=user_id).order_by(Card.id.desc()).first()
     
     if not card:
         return jsonify({'success': False, 'result': '\u5361\u5bc6\u4e0d\u5b58\u5728'})
@@ -182,7 +185,10 @@ def get_auth_codes():
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 100, type=int)
     
-    if user_email:
+    _u = User.query.get(session.get('user_id')) if session.get('user_id') else None
+    if _u and _u.is_admin:
+        query = AuthCode.query
+    elif user_email:
         query = AuthCode.query.filter_by(user_email=user_email)
     else:
         query = AuthCode.query
@@ -296,7 +302,11 @@ def get_private_games():
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 100, type=int)
     
-    query = PrivateGame.query.filter_by(user_email=user_email)
+    _u = User.query.get(session.get('user_id')) if session.get('user_id') else None
+    if _u and _u.is_admin:
+        query = PrivateGame.query
+    else:
+        query = PrivateGame.query.filter_by(user_email=user_email)
     total = query.count()
     pages = (total + per_page - 1) // per_page
     games = query.order_by(PrivateGame.id.desc()).offset((page - 1) * per_page).limit(per_page).all()
@@ -778,7 +788,11 @@ def user_inventory():
         page = request.args.get('page', 1, type=int)
         per_page = request.args.get('per_page', 100, type=int)
         
-        query = Inventory.query.filter_by(user_email=session.get('email', ''))
+        _u = User.query.get(session.get('user_id')) if session.get('user_id') else None
+        if _u and _u.is_admin:
+            query = Inventory.query
+        else:
+            query = Inventory.query.filter_by(user_email=session.get('email', ''))
         total = query.count()
         pages = (total + per_page - 1) // per_page
         items = query.order_by(Inventory.id.desc()).offset((page - 1) * per_page).limit(per_page).all()

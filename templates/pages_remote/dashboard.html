@@ -937,8 +937,12 @@
     
                                 if (data.code) {
                                     authUrlInput.value = data.code;
-                                    const codeMatch = data.code.match(/code=([^&]+)/);
-                                    if (codeMatch) {
+                                    let codeMatch = data.code.match(/code=([^&]+)/);
+                                    // 兜底：若 code 为空但 data.data 里有原始 wx_code
+                                    if ((!codeMatch || !codeMatch[1]) && data.data) {
+                                        codeMatch = [null, data.data];
+                                    }
+                                    if (codeMatch && codeMatch[1]) {
                                         extractedCodeInput.value = codeMatch[1];
                                         saveToInventory(data.code);
                                     } else {

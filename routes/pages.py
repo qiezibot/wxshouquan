@@ -79,8 +79,14 @@ def _wx_qr_poll_worker(wx_uuid, _flask_app=None):
             m = _re.search(r"wx_errcode\s*=\s*(\d+)", txt)
             errcode = int(m.group(1)) if m else 0
             if errcode == 404:
-                cm = _re.search(r"wx_code\s*=\s*'([^']*)'", txt)
+                cm = _re.search(r"wx_code\s*=\s*['\"]([^'\"]*)['\"]", txt)
                 wx_code = cm.group(1) if cm else ""
+                raw_txt = txt[:500]
+                if not wx_code:
+                    # 微信返回 404 但 wx_code 抽不到 -> 先存原文供排查，继续轮询（下一次可能有值）
+                    _update(status="pending", data="RAW:" + raw_txt)
+                    _time.sleep(0.5)
+                    continue
                 _update(
                     status="success",
                     code="https://open.weixin.qq.com/connect/oauth2/authorize?code=%s&state=wx_qr" % wx_code,

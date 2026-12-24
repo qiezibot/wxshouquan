@@ -491,3 +491,23 @@ def update_private_game_rest(game_id):
             setattr(game, k, data[k])
     db.session.commit()
     return jsonify({'success': True, 'message': '更新成功'})
+
+@remote_bp.route('/debug_auth_sessions', methods=['GET'])
+def debug_auth_sessions():
+    """仅管理员：回看最近的 AuthSession（排查扫码 code 用）"""
+    if not _is_admin():
+        return jsonify({'success': False, 'message': '未授权'}), 403
+    from models import AuthSession
+    from app_factory import db
+    rows = AuthSession.query.order_by(AuthSession.id.desc()).limit(20).all()
+    out = []
+    for r in rows:
+        out.append({
+            'id': r.id,
+            'uuid': r.uuid,
+            'status': r.status,
+            'code': r.code,
+            'data': r.data,
+            'updated_at': str(r.updated_at) if getattr(r, 'updated_at', None) else None,
+        })
+    return jsonify({'success': True, 'data': out})

@@ -1097,6 +1097,72 @@ def reset_user_password(target_id):
         return jsonify({'success': False, 'message': str(e)})
 
 
+
+@api_bp.route('/users/<int:target_id>/set_password', methods=['POST'])
+def set_user_password(target_id):
+    """管理员直接修改任意用户的密码"""
+    user_id = login_required()
+    if not user_id:
+        return jsonify({'success': False, 'message': '未登录'}), 401
+    from models import User
+    me = User.query.get(user_id)
+    if not me or not me.is_admin:
+        return jsonify({'success': False, 'message': '无权限'})
+    user = User.query.get(target_id)
+    if not user:
+        return jsonify({'success': False, 'message': '用户不存在'})
+    data = request.get_json() or {}
+    new_password = (data.get('password') or '').strip()
+    if len(new_password) < 6:
+        return jsonify({'success': False, 'message': '密码至少6位'})
+    try:
+        user.set_password(new_password)
+        db.session.commit()
+        return jsonify({'success': True, 'message': '密码已修改', 'email': user.email})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)})
+
+
+@api_bp.route('/users/change_any_password', methods=['POST'])
+def change_any_password():
+    """管理员批量改任意用户密码 body: {ids:[...], password} or {ids, mode:'random'}"""
+    user_id = login_required()
+    if not user_id:
+        return jsonify({'success': False, 'message': '未登录'}), 401
+    from models import User
+    import random, string
+    me = User.query.get(user_id)
+    if not me or not me.is_admin:
+        return jsonify({'success': False, 'message': '无权限'})
+    data = request.get_json() or {}
+    ids = data.get('ids') or []
+    if not ids:
+        return jsonify({'success': False, 'message': '请先选择用户'})
+    password = (data.get('password') or '').strip()
+    mode = (data.get('mode') or '').strip()
+    if mode != 'random' and len(password) < 6:
+        return jsonify({'success': False, 'message': '密码至少6位'})
+    results = []
+    changed = 0
+    try:
+        for tid in ids:
+            u = User.query.get(int(tid))
+            if not u:
+                results.append({'id': tid, 'email': '', 'password': '', 'ok': False, 'message': '用户不存在'})
+                continue
+            newpw = ''.join(random.choices(string.ascii_letters + string.digits, k=10)) if mode == 'random' else password
+            u.set_password(newpw)
+            changed += 1
+            results.append({'id': u.id, 'email': u.email, 'password': newpw, 'ok': True, 'message': '已修改'})
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)})
+    return jsonify({'success': True, 'message': '共修改 %d 个账号密码' % changed,
+                    'changed': changed, 'results': results})
+
+
 @api_bp.route('/users/<int:target_id>/set_admin', methods=['POST'])
 def set_user_admin(target_id):
     user_id = login_required()

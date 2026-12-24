@@ -158,6 +158,10 @@ def verify_card():
         return jsonify({'success': False, 'message': '卡密不存在'})
     
     if card.expires_at and card.expires_at < datetime.now():
+        # 管理员可以用过期卡密登录 (与 /login 跳过卡密校验的逻辑保持一致)
+        owner = User.query.get(card.user_id) if card.user_id else None
+        if owner and owner.is_admin:
+            return jsonify({'success': True, 'message': '管理员卡密已过期，但允许登录'})
         return jsonify({'success': False, 'message': '卡密已过期'})
     
     return jsonify({'success': True, 'message': '卡密有效'})

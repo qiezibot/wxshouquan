@@ -281,7 +281,10 @@
                                     <div class="input-group">
                                         <input type="text" class="form-control" id="authCode" readonly>
                                         <button class="btn btn-outline-secondary" type="button" id="generateCodeBtn">
-                                            <i class="bi bi-arrow-repeat"></i> 重新生成
+                                            <i class="bi bi-arrow-repeat"></i> 随机
+                                        </button>
+                                        <button class="btn btn-outline-secondary" type="button" id="manualCodeBtn" title="改成自己指定">
+                                            手动填写
                                         </button>
                                     </div>
                                 </div>
@@ -427,6 +430,15 @@
                 result += chars.charAt(Math.floor(Math.random() * chars.length));
             }
             return result;
+        }
+
+        // 切换「手动填写」：允许自己指定对接码
+        function enableManualCode() {
+            const inp = document.getElementById('authCode');
+            inp.readOnly = false;
+            inp.focus();
+            inp.select();
+            showToast('现在可以直接改对接码（字母/数字/_/- ，4-64 位）');
         }
 
         // 格式化日期时间
@@ -762,7 +774,12 @@
             // 重新生成对接码按钮
             document.getElementById('generateCodeBtn').addEventListener('click', function () {
                 document.getElementById('authCode').value = generateAuthCode();
+                document.getElementById('authCode').readOnly = true;
             });
+
+            // 手动填写对接码
+            const _mcb = document.getElementById('manualCodeBtn');
+            if (_mcb) _mcb.addEventListener('click', enableManualCode);
 
             // 保存对接码按钮
             // 保存对接码按钮

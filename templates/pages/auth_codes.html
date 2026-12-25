@@ -78,6 +78,16 @@ pre, code { color: #e0e0e0 !important; }
             <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:4px">游戏名称</div>
             <select id="gameNameSelect"><option value="">加载游戏中...</option></select>
         </div>
+        <div style="min-width:200px">
+            <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:4px">指定对接码（留空=随机生成）</div>
+            <input id="customCode" placeholder="例如 MYGAME2026" maxlength="64"
+                   style="width:220px;background:#16213e;color:#e0e0e0;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:6px 10px">
+        </div>
+        <div style="min-width:160px">
+            <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:4px">备注（可选）</div>
+            <input id="customNote" placeholder="备注" maxlength="128"
+                   style="width:160px;background:#16213e;color:#e0e0e0;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:6px 10px">
+        </div>
         <button class="btn btn-green" onclick="addCode()">添加对接码</button>
     </div>
     <div id="addMsg" style="margin-top:10px;font-size:13px"></div>
@@ -119,11 +129,17 @@ function loadGames(){
 
 function addCode(){
     var gn=document.getElementById('gameNameSelect').value;
+    var code=document.getElementById('customCode').value.trim();
+    var note=document.getElementById('customNote').value.trim();
     var msg=document.getElementById('addMsg');
     if(!gn){msg.innerHTML='请选择游戏名称';return}
-    fetch('/api/auth_codes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game_name:gn})})
+    if(code && !/^[A-Za-z0-9_-]{4,64}$/.test(code)){msg.innerHTML='❌ 对接码只能是字母/数字/下划线/短横线，4-64 位';return}
+    var body={game_name:gn};
+    if(code) body.auth_code=code;
+    if(note) body.note=note;
+    fetch('/api/auth_codes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     .then(function(r){return r.json()}).then(function(j){
-        if(j.success){msg.innerHTML='✅ 创建成功: '+j.auth_code;loadCodes();}
+        if(j.success){msg.innerHTML='✅ 创建成功: '+j.auth_code;document.getElementById('customCode').value='';document.getElementById('customNote').value='';loadCodes();}
         else{msg.innerHTML='❌ '+j.message}
     }).catch(function(e){msg.innerHTML='❌ 请求失败: '+e.message});
 }

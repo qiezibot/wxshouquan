@@ -164,8 +164,14 @@ def get_auth_codes():
         if not data:
             return jsonify({'success': False, 'message': '\u8bf7\u63d0\u4f9b\u53c2\u6570'})
         import random, string
-        code = data.get('auth_code', '')
-        if not code:
+        code = (data.get('auth_code') or '').strip()
+        if code:
+            # 用户自定义对接码：只允许字母/数字/下划线/短横线，4-64 位
+            import re
+            if not re.match(r'^[A-Za-z0-9_-]{4,64}$', code):
+                return jsonify({'success': False, 'message': '\u5bf9\u63a5\u7801\u53ea\u80fd\u662f\u5b57\u6bcd/\u6570\u5b57/\u4e0b\u5212\u7ebf/\u77ed\u6a2a\u7ebf\uff0c4-64 \u4f4d'})
+            code = code
+        else:
             code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=12))
         note = data.get('note', '')
         game_name = data.get('game_name', '')
